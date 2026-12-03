@@ -1025,6 +1025,8 @@ body{font-size:14px}
 .rsel{max-width:140px;margin:0}
 .newrow{display:flex;flex-wrap:wrap;gap:0 16px}
 @media(max-width:800px){.rname{font-size:16px}}
+.pin .px{position:absolute;left:18px;top:-12px;transform:rotate(45deg);transform-origin:left bottom;font:700 9px/14px Inter,sans-serif;font-style:normal;color:#fff;padding:0 4px;border-radius:7px;border:1.5px solid #fff;white-space:nowrap}
+.twins{margin:0 0 8px;font-size:12px;color:var(--mute)}.twins .tl{font-size:12px;padding:2px 0;min-height:0;margin-right:8px}
 </style>
 </head>
 <body>
@@ -1278,13 +1280,19 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
   const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
    line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts)})});
- const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;const mv=p===moving,isH=cls.includes('home'),tag=isH?'⌂':esc(labelOf.get(p)||'');
+ const pinQ=[];const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;pinQ.push([p,html,cls,title,c,op])};
+ const pinNow=(p,html,cls,title,c,op,extra)=>{const mv=p===moving,isH=cls.includes('home'),tag=[isH?'⌂':esc(labelOf.get(p)||''),...extra].join('·');
   const icon=p.emoji?L.divIcon({className:'',html:`<div class="epin${p.visited?' vis':''}${mv?' moving':''}" style="--pc:${c}"><span class="pe">${esc(p.emoji)}</span><i>${tag}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]})
-   :L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" style="background:${c}"><b>${html}</b></div>`,iconSize:[24,24],iconAnchor:[12,28]});
+   :L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" style="background:${c}"><b>${html}</b>${extra.length?`<em class="px" style="background:${c}">+${extra.join('·')}</em>`:''}</div>`,iconSize:[24,24],iconAnchor:[12,28]});
   const m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:isH?1000:p.emoji?500:0,icon});
   if(mv)m.on('dragend',()=>placeMoved(m.getLatLng()));
   m.on('click',()=>openInfo(p));routeLayer.addLayer(m)};
- t.groups.forEach(g=>{if(!inView(g))return;const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
+ t.groups.forEach(g=>{if(!inView(g))return;const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)});
+ const byKey=new Map();pinQ.forEach(e=>{const k=spotKey(e[0]);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(e)});
+ byKey.forEach(list=>{const main=list.find(e=>e[0]===moving)||list.find(e=>e[2].includes('home'))||list[0],rest=list.filter(e=>e!==main).map(e=>e[2].includes('home')?'⌂':labelOf.get(e[0])||'');
+  pinNow(main[0],main[1],main[2],main[3]+(rest.length?' (also '+rest.join(', ')+')':''),main[4],main[5],moving&&main[0]===moving?[]:rest)})}
+const spotKey=p=>(+p.lat).toFixed(4)+','+(+p.lon).toFixed(4);
+const twinsOf=p=>trip().groups.flatMap(groupPts).filter(q=>q!==p&&spotKey(q)===spotKey(p));
 function fitPts(ps){if(!map||!ps.length)return;if(ps.length===1)return map.setView([ps[0].lat,ps[0].lon],Math.max(map.getZoom(),8));map.fitBounds(ps.map(p=>[p.lat,p.lon]),{padding:[50,50],maxZoom:12})}
 const groupPts=g=>(g.home?[g.home]:[]).concat(g.stops);
 function fitAll(){const v=visGroups().flatMap(groupPts);fitPts(v.length?v:trip().groups.flatMap(groupPts))}
@@ -1334,9 +1342,9 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  const order=isHome?'':`<div class="porder"><span class="pos"><button class="ib" data-pa="earlier" aria-label="Move earlier" ${flat[0]===p?'disabled':''}>‹</button><span class="badge" style="background:${gcol(fp.g)}">${lab(p)}</span><button class="ib" data-pa="later" aria-label="Move later" ${flat[flat.length-1]===p?'disabled':''}>›</button></span>
   <label class="pgl">Group <select class="pgsel gsel" aria-label="Move to group">${G.map(g=>`<option value="${g.id}"${g===fp.g?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>`;
  let sum='';if(window.STANDALONE){if(!w)sum='<p class="pmute">Loading summary…</p>';else if(w.extract)sum=`${w.thumb?`<img class="pimg" src="${esc(w.thumb)}" alt="">`:''}<p class="psum">${esc(w.extract.length>320?w.extract.slice(0,320).replace(/\s\S*$/,'')+'…':w.extract)}</p><a class="plink" href="${esc(w.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a>`;else sum='<p class="pmute">No short summary found for this spot.</p>'}
- return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
+ return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${(()=>{const tw=twinsOf(p);return tw.length?`<p class="twins">Also in the trip as ${tw.map((q,k)=>`<button class="tl" data-pa="twin" data-k="${k}">${findP(q)&&findP(q).i<0?'⌂ base of '+esc(findP(q).g.name):esc(lab(q))+' · '+esc(findP(q).g.name)}</button>`).join(' ')}</p>`:''})()}${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
- ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}<button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
+ ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}<button class="btn sm" data-pa="dup" title="Add this place again, e.g. to end the trip where it started">Duplicate</button><button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
  if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p&&!(document.activeElement&&document.activeElement.classList.contains('pnotein')))popup.setContent(infoHtml(p,w))})}
 async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>{const r=await fetch(W+'api/rest_v1/page/summary/'+encodeURIComponent(t.replace(/ /g,'_')));if(!r.ok)return null;const j=await r.json();
@@ -1358,6 +1366,8 @@ function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='add
  if(a==='earlier'||a==='later'){const t=trip(),f=findP(p);if(!f||f.i<0)return;const g=f.g,k=t.groups.indexOf(g),up=a==='earlier';let tg=g,j=up?f.i-1:f.i+2;
   if(j<0){if(k===0)return;tg=t.groups[k-1];j=tg.stops.length}else if(j>g.stops.length){if(k===t.groups.length-1)return;tg=t.groups[k+1];j=0}
   moveStop(g,f.i,tg,j);render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));if(tg!==g)toast(`Moved to ${tg.name}`);return}
+ if(a==='twin'){const q=twinsOf(p)[+el.dataset.k];if(q)openInfo(q);return}
+ if(a==='dup'){const g=act(),c={n:p.n,c:p.c,lat:p.lat,lon:p.lon};if(p.emoji)c.emoji=p.emoji;newStop(c,g);render();openInfo(c);toast(`Copied as ${lab(c)} to ${g.name}. Use Group or ‹ › to place it.`);return}
  if(a==='emo'){const e=el.dataset.e;if(e&&p.emoji!==e)p.emoji=e;else delete p.emoji;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='visit'){if(p.visited)delete p.visited;else p.visited=true;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='back'){popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
