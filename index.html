@@ -1006,6 +1006,13 @@ body{font-size:14px}
 .efc small{font-weight:500;color:var(--mute);font-size:11px}
 .efc.on{background:var(--ink);color:var(--bg)}.efc.on small{color:var(--bg);opacity:.7}
 @media(max-width:800px){.efbar{top:10px;left:52px;right:110px}}
+.epin{position:relative;width:34px;height:34px;display:grid;place-items:center;cursor:pointer}
+.epin .pe{font-size:26px;line-height:1;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45)) drop-shadow(0 0 1px rgba(255,255,255,.9))}
+.epin i{position:absolute;right:-3px;bottom:-2px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--pc);color:#fff;font:700 9px/14px Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.epin.vis{opacity:.6}
+.epin.vis i::after{content:" ✓"}
+.epin.moving{outline:3px solid var(--acc);outline-offset:3px;border-radius:50%;animation:pinwob 1s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){.epin.moving{animation:none}}
 </style>
 </head>
 <body>
@@ -1249,7 +1256,10 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
   const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
    line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts)})});
- const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;if(p.emoji){html=`<span class="pe">${esc(p.emoji)}</span>`;cls+=' emo'}const mv=p===moving,m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:cls.includes('home')?1000:0,icon:L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" data-l="${cls.includes('emo')?(cls.includes('home')?'⌂':esc(labelOf.get(p)||'')):''}" style="--pc:${c};background:${c}"><b>${html}</b></div>`,iconSize:[24,24],iconAnchor:[12,28]})});
+ const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;const mv=p===moving,isH=cls.includes('home'),tag=isH?'⌂':esc(labelOf.get(p)||'');
+  const icon=p.emoji?L.divIcon({className:'',html:`<div class="epin${p.visited?' vis':''}${mv?' moving':''}" style="--pc:${c}"><span class="pe">${esc(p.emoji)}</span><i>${tag}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]})
+   :L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" style="background:${c}"><b>${html}</b></div>`,iconSize:[24,24],iconAnchor:[12,28]});
+  const m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:isH?1000:p.emoji?500:0,icon});
   if(mv)m.on('dragend',()=>placeMoved(m.getLatLng()));
   m.on('click',()=>openInfo(p));routeLayer.addLayer(m)};
  t.groups.forEach(g=>{const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
