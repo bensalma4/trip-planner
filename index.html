@@ -1022,6 +1022,7 @@ body{font-size:14px}
         <button class="btn sm" id="newTrip">New</button>
         <button class="btn sm" id="delTrip">Delete</button>
       </div>
+      <div class="sync" id="gset"></div>
       <div class="sync" id="sync"></div>
       <div class="io">
         <span class="iolab">Backup file</span>
@@ -1168,6 +1169,7 @@ function initMap(){
    'Topographic':L.tileLayer(esri+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'}),
    'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}),
    'Offline (borders only)':L.layerGroup()};
+  if(gKey()){bases['Google']=googleTiles('roadmap');bases['Google satellite']=googleTiles('satellite')}
   let saved;try{saved=localStorage.getItem('tripPlanner.base')}catch(e){}
   const first=bases[saved]||bases.Streets;first.addTo(map);
   L.control.layers(bases,null,{position:'topright'}).addTo(map);
@@ -1188,6 +1190,12 @@ function initCard(){const el=card;$('map').appendChild(el);L.DomEvent.disableCli
   el.addEventListener('input',ev=>{if(ev.target.classList.contains('rq'))replSearch(ev.target.value);if(ev.target.classList.contains('ngname')&&offer)offer.newName=ev.target.value});
   el.addEventListener('keydown',ev=>{if(ev.target.classList.contains('ngname')&&ev.key==='Enter'){ev.preventDefault();commitOffer(false)}});
   el.addEventListener('keydown',ev=>{if(ev.target.classList.contains('rq')&&ev.key==='Enter'){ev.preventDefault();const f=el.querySelector('[data-pa=pick]');if(f)popAction('pick',f)}})}
+function googleTiles(type){const blank='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+ const t=L.tileLayer(blank,{maxZoom:20,attribution:'Map data &copy; Google'});let busy=false,errs=0;
+ const start=async()=>{if(busy)return;busy=true;try{const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(gKey()),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:type,language:'en-US',region:'US',...(type==='satellite'?{}:{})})});
+   const j=await r.json();if(!j.session)throw new Error((j.error&&j.error.message)||'no session');errs=0;t.setUrl(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${j.session}&key=${encodeURIComponent(gKey())}`)}
+  catch(e){toast('Google map: enable “Map Tiles API” for your key ('+String(e.message||e).slice(0,60)+')')}busy=false};
+ t.on('add',()=>{if(t._url===blank)start()});t.on('tileerror',()=>{if(++errs===8&&t._url!==blank){t.setUrl(blank);start()}});return t}
 function styleCountries(){if(!countriesLayer)return;const c=colors();countriesLayer.setStyle({fillColor:c.land,fillOpacity:1,color:c.border,weight:.8})}
 function drawCities(){if(!cities.length||tilesOk)return;cityLayer.clearLayers();const z=map.getZoom(),b=map.getBounds().pad(.1);
  const min=z<=3?5e6:z===4?1.5e6:z===5?5e5:z===6?2e5:z===7?6e4:z===8?25e3:0;let n=0;const taken=[];
@@ -1271,9 +1279,8 @@ let repl=[],rqT;
 function replList(){const box=popup&&popup.getElement()&&popup.getElement().querySelector('.rres');if(!box)return;
  box.innerHTML=repl.length?repl.map((c,k)=>`<button class="rpick" data-pa="pick" data-k="${k}">${esc(c.place?c.n+(c.sub?', '+c.sub:''):c.n+(c.c?', '+regionName(c.c):''))}</button>`).join(''):''}
 function replSearch(v){repl=search(v).slice(0,5);replList();clearTimeout(rqT);
- if(window.STANDALONE&&v.trim().length>=3)rqT=setTimeout(()=>fetch('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(v)).then(r=>r.json()).then(j=>{
-  const add=(j.features||[]).map(f=>{const q=f.properties,[lon,lat]=f.geometry.coordinates,nm=q.name||q.street||'';return{n:nm,sub:[q.city&&q.city!==nm?q.city:'',q.country].filter(Boolean).join(', '),c:(q.countrycode||'').toUpperCase(),lat,lon,place:1}}).filter(x=>x.n&&!repl.some(h=>h.n===x.n&&dist(h,x)<5));
-  repl=repl.slice(0,4).concat(add).slice(0,8);replList()}).catch(()=>{}),350)}
+ if(window.STANDALONE&&v.trim().length>=3)rqT=setTimeout(async()=>{const res=await placeSearch(v,{limit:5,bias:infoFor?{lat:infoFor.lat,lon:infoFor.lon}:viewBias()});
+  const add=res.filter(x=>!repl.some(h=>h.n===x.n&&dist(h,x)<5));repl=repl.slice(0,3).concat(add).slice(0,8);replList()},gKey()?650:350)}
 function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='addbase');const p=infoFor;if(!p)return;
  if(a==='replace'){repl=[];popup.setContent(`<div class="pop"><h3>Change ${esc(p.n)}</h3><input class="rq" type="search" placeholder="New place name" aria-label="New place name" autocomplete="off"><div class="rres"></div><p class="pto">Or use Move pin to tap the exact spot.</p><div class="pbtns"><button class="btn sm" data-pa="move">Move pin</button><button class="btn sm" data-pa="back">Back</button></div></div>`);
   setTimeout(()=>{const i=popup.getElement().querySelector('.rq');i&&i.focus()},30);return}
@@ -1332,11 +1339,28 @@ function pick(i){const c=hits[i];if(!c||!map)return;$('q').value='';hits=[];show
  if(isMobile())setSheet('peek');map.setView([c.lat,c.lon],c.place?14:Math.max(10,Math.min(map.getZoom(),12)));
  setTimeout(()=>openOffer({stop:{n:c.n,c:c.c,lat:+(+c.lat).toFixed(4),lon:+(+c.lon).toFixed(4)},exact:true,gid:act().id}),isMobile()?280:40)}
 let rq;$('q').addEventListener('input',e=>{const v=e.target.value;hits=search(v);hi=0;showRes();
- clearTimeout(rq);if(window.STANDALONE&&v.trim().length>=3)rq=setTimeout(()=>{fetch('https://photon.komoot.io/api/?limit=6&lang=en&q='+encodeURIComponent(v)).then(r=>r.json()).then(j=>{if($('q').value!==v)return;
-  const add=(j.features||[]).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;const nm=p.name||p.street||'';return{n:nm,sub:[p.city&&p.city!==nm?p.city:'',p.country].filter(Boolean).join(', '),c:(p.countrycode||'').toUpperCase(),lat,lon,place:1}}).filter(x=>x.n&&!hits.some(h=>h.n===x.n&&dist(h,x)<5));
-  hits=hits.slice(0,5).concat(add).slice(0,10);showRes()}).catch(()=>{})},350)});
+ clearTimeout(rq);if(window.STANDALONE&&v.trim().length>=3)rq=setTimeout(async()=>{const res=await placeSearch(v,{limit:6,bias:viewBias()});if($('q').value!==v)return;
+  const add=res.filter(x=>!hits.some(h=>h.n===x.n&&dist(h,x)<5));hits=(gKey()?hits.slice(0,3):hits.slice(0,5)).concat(add).slice(0,10);showRes()},gKey()?650:350)});
 $('q').addEventListener('focus',()=>{if(isMobile()&&sheetState!=='full')setSheet('full')});
 $('q').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){hi=Math.min(hi+1,hits.length-1);showRes();e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(hi-1,0);showRes();e.preventDefault()}else if(e.key==='Enter'){pick(hi);e.preventDefault()}else if(e.key==='Escape'){hits=[];showRes()}});
+/* ---------- place search providers: Google Places (with the user's key) or Photon ---------- */
+const GKEY='tripPlanner.gkey';
+const gKey=()=>{try{return localStorage.getItem(GKEY)||''}catch(e){return''}};
+let gErr='';
+async function googleSearch(q,o={}){const body={textQuery:q,maxResultCount:o.limit||5,languageCode:'en'};
+ if(o.bias)body.locationBias={circle:{center:{latitude:o.bias.lat,longitude:o.bias.lon},radius:Math.min(50000,o.radius||50000)}};
+ const r=await withTimeout(fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':gKey(),
+  'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.location,places.addressComponents'},body:JSON.stringify(body)}),12000,'Google search');
+ if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}gErr=`Google search refused (${r.status})${m?': '+m:''}`;const e=new Error(gErr);e.status=r.status;throw e}
+ gErr='';const j=await r.json();
+ return(j.places||[]).filter(p=>p.location).map(p=>{const cc=(p.addressComponents||[]).find(a=>(a.types||[]).includes('country'));
+  return{n:(p.displayName&&p.displayName.text)||q,sub:p.formattedAddress||'',c:cc?(cc.shortText||'').toUpperCase():'',lat:+p.location.latitude.toFixed(5),lon:+p.location.longitude.toFixed(5),place:1,gid:p.id}})}
+async function photonSearch(q,o={}){const j=await withTimeout(fetch('https://photon.komoot.io/api/?limit='+(o.limit||5)+'&lang=en&q='+encodeURIComponent(q)+(o.bias?`&lat=${o.bias.lat.toFixed(3)}&lon=${o.bias.lon.toFixed(3)}`:'')).then(r=>r.json()),12000,'search');
+ return(j.features||[]).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,nm=p.name||p.street||'';return{n:nm,sub:[p.city&&p.city!==nm?p.city:'',p.country].filter(Boolean).join(', '),c:(p.countrycode||'').toUpperCase(),lat,lon,place:1}}).filter(x=>x.n)}
+/* the place the user is looking at, as a search bias */
+function viewBias(){if(!map||map.getZoom()<5)return null;const c=map.getCenter().wrap();return{lat:c.lat,lon:c.lng}}
+async function placeSearch(q,o={}){if(!window.STANDALONE)return[];if(gKey()){try{return await googleSearch(q,o)}catch(e){if(e.status){toast(gErr);renderGset()}}}return photonSearch(q,o).catch(()=>[])}
+
 /* ---------- bulk add ---------- */
 let bulkItems=[];
 function splitPlaces(txt){const out=[];for(let line of txt.split(/[\n;]+/)){line=line.trim();if(!line)continue;
@@ -1440,7 +1464,8 @@ async function nominatimQ(q,b){const wait=Math.max(0,nomNext-Date.now());nomNext
  return(j||[]).map(o=>{const a=o.address||{},nm=o.name||(o.display_name||q).split(',')[0];return{nm,sub:[a.city||a.town||a.village||'',a.country||''].filter(x=>x&&x!==nm).join(', '),c:(a.country_code||'').toUpperCase(),lat:+(+o.lat).toFixed(5),lon:+(+o.lon).toFixed(5)}})}
 function biasOf(known){if(!known.length)return null;const k=known.slice(-25);return k.reduce((a,p)=>({lat:a.lat+p.lat/k.length,lon:a.lon+p.lon/k.length}),{lat:0,lon:0})}
 async function gmLookup(x,known){const title=x.q,qs=[...new Set([title,cleanTitle(title)])].filter(Boolean),b=biasOf(known);let res=[],failed=0;
- if(window.STANDALONE){
+ if(window.STANDALONE&&gKey()){for(const q of qs){try{res=(await googleSearch(q,{bias:b,limit:3})).map(o=>({nm:o.n,sub:o.sub,c:o.c,lat:o.lat,lon:o.lon}))}catch(e){failed++;if(e.status&&e.status<500&&e.status!==429)break}if(res.length)break}}
+ if(window.STANDALONE&&!res.length){
   for(const q of qs){for(const bb of b?[b,null]:[null]){try{res=await photonQ(q,bb)}catch(e){failed++}if(res.length)break}if(res.length)break}
   if(!res.length)for(const q of qs){try{res=await nominatimQ(q,b)}catch(e){failed++}if(res.length)break}}
  let c=res.map(o=>({n:x.orig||title,sub:[o.nm!==title?o.nm:'',o.sub].filter(Boolean).join(', '),c:o.c,lat:o.lat,lon:o.lon,place:1}));
@@ -1625,12 +1650,23 @@ $('copy').addEventListener('click',async()=>{const t=trip();if(!countPts(t))retu
 new MutationObserver(()=>{styleCountries();drawCities()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{styleCountries();drawCities()})}catch(e){}
 
+/* ---------- Google key settings ---------- */
+function renderGset(){const el=$('gset');if(!el)return;if(!window.STANDALONE){el.innerHTML='';return}const k=gKey();
+ el.innerHTML=k?`<div class="shead"><b>Google places</b><span class="smute">on</span></div><p class="sstat ${gErr?'error':'ok'}"><span class="sdot"></span>${gErr?esc(gErr):'Search and imports use Google · key …'+esc(k.slice(-4))}</p><div class="bacts"><button class="btn sm" data-gk="off">Remove key</button></div>`
+ :`<div class="shead"><b>Google places</b><span class="smute">off</span></div><p class="smute">Search uses OpenStreetMap, which misses many shops and restaurants. Paste a Google Maps API key to search Google's places and add Google's map.</p>
+  <div class="srow"><input id="gkIn" type="password" autocomplete="off" placeholder="AIza…" aria-label="Google Maps API key"><button class="btn sm pri" data-gk="save">Save</button></div>
+  <a class="slink" href="https://developers.google.com/maps/documentation/places/web-service/get-api-key" target="_blank" rel="noopener">How to get a key</a>`}
+$('gset').addEventListener('click',e=>{const b=e.target.closest('[data-gk]');if(!b)return;
+ if(b.dataset.gk==='save'){const v=$('gkIn').value.trim();if(!/^AIza[\w-]{20,}$/.test(v))return toast('That does not look like a Google API key (it starts with AIza)');
+  try{localStorage.setItem(GKEY,v)}catch(_){}cloudChanged();toast('Saved. Reloading to add the Google map…');setTimeout(()=>location.reload(),900)}
+ else if(b.dataset.gk==='off'){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again';return}try{localStorage.removeItem(GKEY)}catch(_){}cloudChanged();renderGset();toast('Google key removed from this device')}});
+$('gset').addEventListener('keydown',e=>{if(e.target.id==='gkIn'&&e.key==='Enter'){e.preventDefault();$('gset').querySelector('[data-gk=save]').click()}});
 /* ---------- cloud sync (GitHub Gist) ---------- */
 const SK='tripPlanner.sync',GH='https://api.github.com',GFILE='trip-planner.json';
 let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
 const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
 let syncState=S.token?'idle':'off',syncMsg='',pushT=null,applying=false,pendingRemote=null,retryT=null;
-const payload=()=>JSON.stringify({app:'trip-planner',v:1,trips:db.trips},(k,v)=>k==='collapsed'?undefined:v);
+const payload=()=>JSON.stringify({app:'trip-planner',v:1,trips:db.trips,settings:{gkey:gKey()||undefined}},(k,v)=>k==='collapsed'?undefined:v);
 let lastPayload=S.token&&!S.dirty?payload():null;
 const canSync=!!window.STANDALONE;
 async function gh(path,opt={}){const h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+S.token,'X-GitHub-Api-Version':'2022-11-28'};if(opt.body)h['Content-Type']='application/json';
@@ -1644,7 +1680,8 @@ function handleErr(e){if(e.status===401)setSync('error','GitHub rejected the tok
  else if(e.status===404){delete S.gistId;saveS();setSync('error','Cloud copy not found. Tap Reconnect.')}
  else{setSync('offline','Offline. Changes are kept here and will sync when you are back online.');clearTimeout(retryT);retryT=setTimeout(pull,30000)}}
 function cloudChanged(){if(applying||!S.token||!S.gistId)return;S.dirty=true;saveS();clearTimeout(pushT);pushT=setTimeout(()=>push(false),1500);if(syncState==='ok'||syncState==='idle')setSync('pending')}
-function applyRemote(remote,updated){applying=true;const cur=db.cur;let trips=remote.trips||{};if(!Object.keys(trips).length)trips={t1:{name:'My trip',groups:[]}};
+function applyRemote(remote,updated){const rk=remote.settings&&remote.settings.gkey;if(rk&&rk!==gKey()){try{localStorage.setItem(GKEY,rk)}catch(e){}setTimeout(()=>{toast('Google places key loaded from your cloud copy. Reloading…');setTimeout(()=>location.reload(),1200)},300)}
+ applying=true;const cur=db.cur;let trips=remote.trips||{};if(!Object.keys(trips).length)trips={t1:{name:'My trip',groups:[]}};
  db.trips=trips;Object.values(db.trips).forEach(fixTrip);db.cur=db.trips[cur]?cur:Object.keys(db.trips)[0];closeCard();render();if(map)fitAll();applying=false;
  S.lastRemote=updated;S.dirty=false;lastPayload=payload();saveS();setSync('ok')}
 async function connect(token){S.token=token.trim();delete S.gistId;S.dirty=false;saveS();setSync('syncing','Connecting to GitHub…');
@@ -1688,7 +1725,7 @@ if(canSync){document.addEventListener('visibilitychange',()=>{if(document.visibi
  setInterval(()=>{if(document.visibilityState==='visible'){if(S.token&&syncState==='ok')pull();else renderSync()}},120000)}
 
 /* ---------- boot ---------- */
-render();renderSync();if(canSync&&S.token&&S.gistId)setTimeout(pull,300);
+render();renderSync();renderGset();if(canSync&&S.token&&S.gistId)setTimeout(pull,300);
 if(window.L){initMap();
  (window.EMBED?Promise.resolve([EMBED.topo,EMBED.cities]):Promise.all([fetch('countries.json').then(r=>r.json()),fetch('cities.txt').then(r=>r.text())])).then(([topo,txt])=>{
   const geo=topojson.feature(topo,topo.objects.countries);const c=colors();
