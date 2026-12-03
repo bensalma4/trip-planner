@@ -983,6 +983,10 @@ body{font-size:14px}
 .pos{display:flex;align-items:center;gap:2px}.pos .ib{width:32px;height:32px;font-size:20px}.pos .ib:disabled{opacity:.25}
 .pos .badge{width:26px;height:26px;font-size:12px}
 .pgl{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);min-width:0;flex:1}.pgl .gsel{flex:1;max-width:none;margin:0}
+.pnotein{width:100%;font:13px/1.4 Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:8px;padding:7px 9px;margin:0 0 8px;resize:none;overflow:hidden;min-height:36px}
+.pnotein:focus{outline:none;border-color:var(--acc);background:var(--bg)}
+.snote{font-size:12px;color:var(--mute);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(max-width:800px){.pnotein{font-size:16px}}
 </style>
 </head>
 <body>
@@ -1142,11 +1146,11 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
    <span class="gdot" style="background:${c}"></span><div class="gtitle"><input class="gname" data-g="${g.id}" value="${esc(g.name)}" aria-label="Group name"><div class="gmeta">${g.days?`<span class="gdays">${fmtDays(g.days)}</span> · `:''}${s.length} stop${s.length===1?'':'s'}${h?' · ⌂ '+esc(h.n):''}${groupKm(g)?' · '+fmtKm(groupKm(g))+' km':''}${on?' · <b>active</b>':''}</div></div>
    <button class="ib" data-a="gfit" data-g="${g.id}" aria-label="Show ${esc(g.name)} on map" title="Show on map">◎</button><button class="ib" data-a="gdel" data-g="${g.id}" aria-label="Delete group ${esc(g.name)}" title="Delete group">✕</button></div>`;
   if(g.collapsed)return trHtml+`<section class="grp min" data-g="${g.id}" style="--gc:${c}">${head}</section>`;
-  const homeCard=h?`<div class="home" data-g="${g.id}" title="Show on map"><span class="badge hb" style="background:${c}">${HOUSE}</span><div><input class="sname" data-g="${g.id}" data-i="home" value="${esc(h.n)}" aria-label="Home base name"><div class="scc">Base${h.c?' · '+esc(regionName(h.c)):''}</div></div>
+  const homeCard=h?`<div class="home" data-g="${g.id}" title="Show on map"><span class="badge hb" style="background:${c}">${HOUSE}</span><div><input class="sname" data-g="${g.id}" data-i="home" value="${esc(h.n)}" aria-label="Home base name"><div class="scc">Base${h.c?' · '+esc(regionName(h.c)):''}</div>${h.note?`<div class="snote">${esc(h.note)}</div>`:''}</div>
    <div class="tools"><button class="ib" data-a="unhome" data-g="${g.id}" aria-label="Turn home base back into a stop" title="Turn back into a stop">✕</button></div>
    ${s.length?`<div class="homeacts"><button class="tl" data-a="all-home" data-g="${g.id}">All from home</button><button class="tl" data-a="all-chain" data-g="${g.id}">Chain in order</button></div>`:''}</div>`
    :'';
-  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div><input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name"><div class="scc">${esc(p.c?regionName(p.c):p.lat.toFixed(3)+', '+p.lon.toFixed(3))}${p.visited?' · <span class="vtag">visited</span>':''}</div></div>
+  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div><input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name"><div class="scc">${esc(p.c?regionName(p.c):p.lat.toFixed(3)+', '+p.lon.toFixed(3))}${p.visited?' · <span class="vtag">visited</span>':''}</div>${p.note?`<div class="snote">${esc(p.note)}</div>`:''}</div>
    <div class="tools"><button class="ib vis${p.visited?' on':''}" data-a="visit" data-g="${g.id}" data-i="${i}" aria-pressed="${!!p.visited}" aria-label="${p.visited?'Visited':'Mark visited'}" title="${p.visited?'Visited (tap to undo)':'Mark visited'}">${CHECK}</button><button class="ib" data-a="home" data-g="${g.id}" data-i="${i}" aria-label="Make home base" title="Make home base">${HOUSE}</button><button class="ib" data-a="rm" data-g="${g.id}" data-i="${i}" aria-label="Remove">✕</button></div></div></div>`).join('');
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
    <textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea></div>${homeCard}${body}</div></section>`}).join('')
@@ -1185,9 +1189,10 @@ function initMap(){
 }
 function initCard(){const el=card;$('map').appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
-  el.addEventListener('change',ev=>{if(ev.target.classList.contains('pgsel')&&infoFor){const p=infoFor,f=findP(p),tg=grp(ev.target.value);if(f&&tg&&tg!==f.g){moveStop(f.g,f.i,tg,tg.stops.length);render();setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0);toast(`Moved to ${tg.name}`)}return}
+  el.addEventListener('change',ev=>{if(ev.target.classList.contains('pnotein')&&infoFor){const v=ev.target.value.trim();if(v)infoFor.note=v;else delete infoFor.note;render();return}
+  if(ev.target.classList.contains('pgsel')&&infoFor){const p=infoFor,f=findP(p),tg=grp(ev.target.value);if(f&&tg&&tg!==f.g){moveStop(f.g,f.i,tg,tg.stops.length);render();setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0);toast(`Moved to ${tg.name}`)}return}
   if(ev.target.classList.contains('osel')&&offer){offer.gid=ev.target.value;setTimeout(()=>{popup.setContent(offerHtml());const n=card.querySelector('.ngname');if(n){n.focus();n.select()}},0)}});
-  el.addEventListener('input',ev=>{if(ev.target.classList.contains('rq'))replSearch(ev.target.value);if(ev.target.classList.contains('ngname')&&offer)offer.newName=ev.target.value});
+  el.addEventListener('input',ev=>{if(ev.target.classList.contains('pnotein')){ev.target.style.height='auto';ev.target.style.height=ev.target.scrollHeight+'px'}if(ev.target.classList.contains('rq'))replSearch(ev.target.value);if(ev.target.classList.contains('ngname')&&offer)offer.newName=ev.target.value});
   el.addEventListener('keydown',ev=>{if(ev.target.classList.contains('ngname')&&ev.key==='Enter'){ev.preventDefault();commitOffer(false)}});
   el.addEventListener('keydown',ev=>{if(ev.target.classList.contains('rq')&&ev.key==='Enter'){ev.preventDefault();const f=el.querySelector('[data-pa=pick]');if(f)popAction('pick',f)}})}
 function googleTiles(type){const blank='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -1264,11 +1269,11 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  const order=isHome?'':`<div class="porder"><span class="pos"><button class="ib" data-pa="earlier" aria-label="Move earlier" ${flat[0]===p?'disabled':''}>‹</button><span class="badge" style="background:${gcol(fp.g)}">${lab(p)}</span><button class="ib" data-pa="later" aria-label="Move later" ${flat[flat.length-1]===p?'disabled':''}>›</button></span>
   <label class="pgl">Group <select class="pgsel gsel" aria-label="Move to group">${G.map(g=>`<option value="${g.id}"${g===fp.g?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>`;
  let sum='';if(window.STANDALONE){if(!w)sum='<p class="pmute">Loading summary…</p>';else if(w.extract)sum=`${w.thumb?`<img class="pimg" src="${esc(w.thumb)}" alt="">`:''}<p class="psum">${esc(w.extract.length>320?w.extract.slice(0,320).replace(/\s\S*$/,'')+'…':w.extract)}</p><a class="plink" href="${esc(w.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a>`;else sum='<p class="pmute">No short summary found for this spot.</p>'}
- return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${p.note?`<p class="pnote">${esc(p.note)}</p>`:''}${sum}
+ return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p><textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
  ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}<button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
- if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p)popup.setContent(infoHtml(p,w))})}
+ if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p&&!(document.activeElement&&document.activeElement.classList.contains('pnotein')))popup.setContent(infoHtml(p,w))})}
 async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>{const r=await fetch(W+'api/rest_v1/page/summary/'+encodeURIComponent(t.replace(/ /g,'_')));if(!r.ok)return null;const j=await r.json();
   if(j.type==='disambiguation')return null;if(j.coordinates&&dist(p,{lat:j.coordinates.lat,lon:j.coordinates.lon})>40)return null;return{extract:j.extract,thumb:j.thumbnail&&j.thumbnail.source,url:j.content_urls&&j.content_urls.desktop.page}};
  try{let w=/^(Spot near|Pinned spot)/.test(p.n)?null:await sumOf(p.n.split(',')[0]);
@@ -1314,14 +1319,15 @@ function offerHtml(){const st=offer.stop,G=trip().groups,isNew=offer.gid==='__ne
  <p class="pto">to <span class="gdot" style="background:${dot}"></span><select class="osel gsel" aria-label="Add to group">${G.map(x=>`<option value="${x.id}"${x===g?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new"${isNew?' selected':''}>+ New group…</option></select></p>
  ${isNew?`<input class="ngname" type="text" value="${esc(offer.newName!=null?offer.newName:nextName)}" aria-label="New group name" placeholder="${esc(nextName)}">`:''}</div>`}
 let ring=null;
-function offerAt(ll){const o=resolveAt(ll);o.gid=nearGroup(o.stop).id;openOffer(o)}
+function offerAt(ll){const o=resolveAt(ll);o.gid=act().id;openOffer(o)}
 function openOffer(o){closeCard();offer=o;infoFor=null;if(ring)ring.remove();
  ring=L.marker([o.stop.lat,o.stop.lon],{interactive:false,keyboard:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div class="ring"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(map);
  openCard(offerHtml(),[offer.stop.lat,offer.stop.lon]);
  if(window.STANDALONE&&!o.exact)fetch(`https://photon.komoot.io/reverse?lat=${o.stop.lat}&lon=${o.stop.lon}&lang=en`).then(r=>r.json()).then(j=>{const f=j.features&&j.features[0];if(!f||offer!==o)return;const p=f.properties,nm=p.name||p.street||p.city;if(!nm)return;
   o.stop.n=p.city&&p.city!==nm?nm+', '+p.city:nm;if(p.countrycode)o.stop.c=p.countrycode.toUpperCase();if(popup&&popup.isOpen())popup.setContent(offerHtml())}).catch(()=>{})}
 function commitOffer(asBase){if(!offer)return;const st=offer.stop,t=trip();let g;
- if(offer.gid==='__new'){const nm=(offer.newName||'').trim()||`Group ${t.groups.length+1}`;g={id:gid(),name:nm,home:null,stops:[]};t.groups.push(g);t.active=g.id}else g=grp(offer.gid)||act();
+ if(offer.gid==='__new'){const nm=(offer.newName||'').trim()||`Group ${t.groups.length+1}`;g={id:gid(),name:nm,home:null,stops:[]};t.groups.push(g)}else g=grp(offer.gid)||act();
+ t.active=g.id;
  closeCard();
  if(asBase&&!g.home){g.home=st;g.collapsed=false;render();toast(`${st.n} is the base of ${g.name}`)}else{newStop(st,g);render();toast(`Added ${lab(st)} to ${g.name}`)}}
 
@@ -1642,7 +1648,7 @@ $('copy').addEventListener('click',async()=>{const t=trip();if(!countPts(t))retu
  t.groups.forEach((g,gi)=>{if(!groupPts(g).length)return;const tr=transfer(t,gi);
   if(tr){const d=dist(tr.o,tr.to),b=modes(d).find(m=>m.best);txt+=`\n   ↓ ${tr.o.n} → ${tr.to.n}: ${fmtKm(d)} km${b?', '+b.n+' ~'+fmtT(b.t):''}\n`}
   txt+=`\n${g.name}${[g.days?'~'+fmtDays(g.days):'',g.home?'base: '+where(g.home):''].filter(Boolean).map((x,i,a)=>i?x:' ('+x).join(', ')}${g.days||g.home?')':''}\n${g.note?'Notes: '+g.note+'\n':''}`;
-  g.stops.forEach((p,i)=>{const og=origin(g,i);let line=`${lab(p)}. ${where(p)}${p.visited?' ✓':''}`;
+  g.stops.forEach((p,i)=>{const og=origin(g,i);let line=`${lab(p)}. ${where(p)}${p.visited?' ✓':''}${p.note?' — '+p.note.replace(/\s+/g,' '):''}`;
    if(og){const d=dist(og.o,p),b=modes(d).find(m=>m.best);line+=`  (${og.lab} → ${lab(p)}: ${fmtKm(d)} km${b?', '+b.n+' ~'+fmtT(b.t):''})`}txt+=line+'\n'})});
  try{await navigator.clipboard.writeText(txt);toast('Plan copied')}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?'Plan copied':'Copy blocked by the browser')}});
 
