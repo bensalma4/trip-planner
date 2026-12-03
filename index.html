@@ -987,6 +987,25 @@ body{font-size:14px}
 .pnotein:focus{outline:none;border-color:var(--acc);background:var(--bg)}
 .snote{font-size:12px;color:var(--mute);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:800px){.pnotein{font-size:16px}}
+.emos{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;align-items:center}
+.emo{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:18px;line-height:1;cursor:pointer;padding:0}
+.emo:hover{background:var(--soft)}.emo.on{border-color:var(--acc);background:rgba(255,107,74,.15);box-shadow:0 0 0 1px var(--acc)}
+.emo.clr{font-size:13px;color:var(--mute)}
+.emoin{width:44px;height:34px;border:1px dashed var(--line);border-radius:9px;background:var(--bg);color:var(--ink);text-align:center;font-size:16px;padding:0}
+.emoin:focus{outline:none;border-color:var(--acc);border-style:solid}
+.pin.emo{width:32px;height:32px;background:#fff!important;border:2.5px solid var(--pc)}
+.pin.emo .pe{transform:rotate(45deg);font-size:17px;line-height:1;display:block}
+.pin.emo::before{content:attr(data-l);position:absolute;left:-7px;bottom:-7px;transform:rotate(45deg);min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--pc);color:#fff;font:700 9px/15px Inter,sans-serif;text-align:center;border:1.5px solid #fff}
+.pin.emo[data-l=""]::before{display:none}
+.snm{display:flex;align-items:center;gap:4px;min-width:0}.snm .sname{flex:1;min-width:0}
+.semo{font-size:15px;line-height:1;flex:none}
+.item.dim{opacity:.3}
+.efbar{position:absolute;z-index:999;top:12px;left:56px;right:130px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.efbar[hidden]{display:none}.efbar::-webkit-scrollbar{display:none}
+.efc{flex:none;height:34px;padding:0 11px;border-radius:17px;border:0;background:var(--bg);color:var(--ink);font:600 13px Inter,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;white-space:nowrap}
+.efc small{font-weight:500;color:var(--mute);font-size:11px}
+.efc.on{background:var(--ink);color:var(--bg)}.efc.on small{color:var(--bg);opacity:.7}
+@media(max-width:800px){.efbar{top:10px;left:52px;right:110px}}
 </style>
 </head>
 <body>
@@ -1111,9 +1130,20 @@ const gmaps=(a,b,mode)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},
 const r2r=(a,b)=>`https://www.rome2rio.com/s/${encodeURIComponent(a.n)}/${encodeURIComponent(b.n)}`;
 const flights=(a,b)=>`https://www.google.com/travel/flights?q=${encodeURIComponent('Flights from '+a.n+' to '+b.n)}`;
 
+/* ---------- emoji filter bar ---------- */
+const efbar=document.createElement('div');efbar.className='efbar';efbar.setAttribute('role','toolbar');efbar.setAttribute('aria-label','Filter places by symbol');
+function renderEf(){const t=trip(),cnt={};t.groups.forEach(g=>groupPts(g).forEach(p=>{if(p.emoji)cnt[p.emoji]=(cnt[p.emoji]||0)+1}));
+ const keys=Object.keys(cnt);if(emoFilter&&!cnt[emoFilter])emoFilter='';
+ efbar.hidden=!keys.length;efbar.innerHTML=keys.length?`<button class="efc${emoFilter?'':' on'}" data-ef="">All</button>`+keys.map(k=>`<button class="efc${emoFilter===k?' on':''}" data-ef="${esc(k)}" aria-pressed="${emoFilter===k}">${esc(k)} <small>${cnt[k]}</small></button>`).join(''):''}
+efbar.addEventListener('click',e=>{const b=e.target.closest('[data-ef]');if(!b)return;const v=b.dataset.ef;setTimeout(()=>{emoFilter=emoFilter===v?'':v;render();
+ if(emoFilter&&map){const ps=trip().groups.flatMap(groupPts).filter(p=>p.emoji===emoFilter);if(ps.length)fitPts(ps)}},0)});
 /* ---------- render list ---------- */
 const HOUSE='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>';
 let labelOf=new Map();
+const EMOJIS=[['🏨','Stay'],['☕','Café'],['🍽️','Food'],['🍸','Bar'],['🏛️','Sight'],['🌳','Nature'],['🏖️','Beach'],['🛍️','Shopping'],['📸','Photo spot'],['⭐','Must see']];
+const firstEmoji=v=>{v=(v||'').trim();if(!v)return'';try{const it=new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(v)[Symbol.iterator]().next();return it.value?it.value.segment:''}catch(e){return Array.from(v).slice(0,2).join('')}};
+let emoFilter='';
+function emoRow(cur,act){return `<div class="emos" role="group" aria-label="Map symbol">${EMOJIS.map(([e,l])=>`<button class="emo${cur===e?' on':''}" data-pa="${act}" data-e="${e}" title="${l}" aria-label="${l}" aria-pressed="${cur===e}">${e}</button>`).join('')}<input class="emoin" data-act="${act}" maxlength="8" placeholder="+" aria-label="Any other emoji" value="${cur&&!EMOJIS.some(x=>x[0]===cur)?esc(cur):''}">${cur?`<button class="emo clr" data-pa="${act}" data-e="" aria-label="Remove symbol" title="Remove symbol">✕</button>`:''}</div>`}
 const CHECK='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const fmtDays=d=>(+d%1?(+d).toFixed(1):+d)+(+d===1?' day':' days');
 const GRIP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
@@ -1150,13 +1180,13 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
    <div class="tools"><button class="ib" data-a="unhome" data-g="${g.id}" aria-label="Turn home base back into a stop" title="Turn back into a stop">✕</button></div>
    ${s.length?`<div class="homeacts"><button class="tl" data-a="all-home" data-g="${g.id}">All from home</button><button class="tl" data-a="all-chain" data-g="${g.id}">Chain in order</button></div>`:''}</div>`
    :'';
-  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div><input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name"><div class="scc">${esc(p.c?regionName(p.c):p.lat.toFixed(3)+', '+p.lon.toFixed(3))}${p.visited?' · <span class="vtag">visited</span>':''}</div>${p.note?`<div class="snote">${esc(p.note)}</div>`:''}</div>
+  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name"><div class="scc">${esc(p.c?regionName(p.c):p.lat.toFixed(3)+', '+p.lon.toFixed(3))}${p.visited?' · <span class="vtag">visited</span>':''}</div>${p.note?`<div class="snote">${esc(p.note)}</div>`:''}</div>
    <div class="tools"><button class="ib vis${p.visited?' on':''}" data-a="visit" data-g="${g.id}" data-i="${i}" aria-pressed="${!!p.visited}" aria-label="${p.visited?'Visited':'Mark visited'}" title="${p.visited?'Visited (tap to undo)':'Mark visited'}">${CHECK}</button><button class="ib" data-a="home" data-g="${g.id}" data-i="${i}" aria-label="Make home base" title="Make home base">${HOUSE}</button><button class="ib" data-a="rm" data-g="${g.id}" data-i="${i}" aria-label="Remove">✕</button></div></div></div>`).join('');
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
    <textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea></div>${homeCard}${body}</div></section>`}).join('')
   +`<button class="tl newg" data-a="newgroup">+ New group</button>`;
  const sel=$('tripSel');sel.innerHTML=Object.entries(db.trips).map(([k,v])=>`<option value="${k}"${k===db.cur?' selected':''}>${esc(v.name)} (${countPts(v)})</option>`).join('');
- drawRoute();save();track()}
+ renderEf();drawRoute();save();track()}
 const newStop=(st,g=act())=>{if(g.home&&g.newFrom==='home')st.from='home';if(g.collapsed)g.collapsed=false;g.stops.push(st);return st};
 
 /* ---------- map ---------- */
@@ -1182,6 +1212,7 @@ function initMap(){
   map.on('baselayerchange',e=>{try{localStorage.setItem('tripPlanner.base',e.name)}catch(_){}onBase(e.layer)});
   Object.values(bases).forEach(l=>l.on&&l.on('tileload',()=>{$('loading')&&$('loading').remove()}))}
  map.createPane('base').style.zIndex=150;
+ $('map').appendChild(efbar);L.DomEvent.disableClickPropagation(efbar);L.DomEvent.disableScrollPropagation(efbar);
  cityLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);
  map.on('moveend',drawCities);map.on('zoomend',drawRoute);
  map.on('click',e=>{if(moving)return placeMoved(e.latlng);if(!card.hidden){closeCard();return}offerAt(e.latlng)});
@@ -1189,7 +1220,9 @@ function initMap(){
 }
 function initCard(){const el=card;$('map').appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
-  el.addEventListener('change',ev=>{if(ev.target.classList.contains('pnotein')&&infoFor){const v=ev.target.value.trim();if(v)infoFor.note=v;else delete infoFor.note;render();return}
+  el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);const isOffer=ev.target.dataset.act==='oemo';
+   if(isOffer&&offer){if(e)offer.stop.emoji=e;else delete offer.stop.emoji;setTimeout(()=>popup.setContent(offerHtml()),0)}else if(infoFor){if(e)infoFor.emoji=e;else delete infoFor.emoji;render();const p=infoFor;setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0)}return}
+  if(ev.target.classList.contains('pnotein')&&infoFor){const v=ev.target.value.trim();if(v)infoFor.note=v;else delete infoFor.note;render();return}
   if(ev.target.classList.contains('pgsel')&&infoFor){const p=infoFor,f=findP(p),tg=grp(ev.target.value);if(f&&tg&&tg!==f.g){moveStop(f.g,f.i,tg,tg.stops.length);render();setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0);toast(`Moved to ${tg.name}`)}return}
   if(ev.target.classList.contains('osel')&&offer){offer.gid=ev.target.value;setTimeout(()=>{popup.setContent(offerHtml());const n=card.querySelector('.ngname');if(n){n.focus();n.select()}},0)}});
   el.addEventListener('input',ev=>{if(ev.target.classList.contains('pnotein')){ev.target.style.height='auto';ev.target.style.height=ev.target.scrollHeight+'px'}if(ev.target.classList.contains('rq'))replSearch(ev.target.value);if(ev.target.classList.contains('ngname')&&offer)offer.newName=ev.target.value});
@@ -1208,18 +1241,18 @@ function drawCities(){if(!cities.length||tilesOk)return;cityLayer.clearLayers();
   const q=map.latLngToContainerPoint([c.lat,c.lon]);if(taken.some(t=>Math.abs(t.x-q.x)<70+c.n.length*2&&Math.abs(t.y-q.y)<18))continue;taken.push(q);
   cityLayer.addLayer(L.marker([c.lat,c.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:`<span class="clab"><i></i>${esc(c.n)}</span>`,iconSize:null,iconAnchor:[3,7]})}));c._v=1;if(++n>140)break}}
 function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
- const line=(pts,o)=>{routeLayer.addLayer(L.polyline(pts,{color:'#ffffff',weight:4,opacity:.35*o.op,interactive:false}));routeLayer.addLayer(L.polyline(pts,Object.assign({weight:2,lineCap:'round',interactive:false},o,{opacity:.95*o.op})))};
- const kmLab=(a,b,d,pts)=>{const px=map.latLngToContainerPoint([a.lat,a.lon]).distanceTo(map.latLngToContainerPoint([b.lat,b.lon]));
+ const line=(pts,o)=>{if(emoFilter)o={...o,op:o.op*.25};routeLayer.addLayer(L.polyline(pts,{color:'#ffffff',weight:4,opacity:.35*o.op,interactive:false}));routeLayer.addLayer(L.polyline(pts,Object.assign({weight:2,lineCap:'round',interactive:false},o,{opacity:.95*o.op})))};
+ const kmLab=(a,b,d,pts)=>{if(emoFilter)return;const px=map.latLngToContainerPoint([a.lat,a.lon]).distanceTo(map.latLngToContainerPoint([b.lat,b.lon]));
   if(px>=110){const mid=d>300?(pts[Math.floor(pts.length/2)]):[(a.lat+b.lat)/2,(a.lon+b.lon)/2];
   routeLayer.addLayer(L.marker(mid,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:`<span class="klab">${fmtKm(d)} km</span>`,iconSize:null})}))}};
  t.groups.forEach((g,gi)=>{const c=gcol(g),op=g.collapsed?.4:1;
   const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
    line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts)})});
- const pin=(p,html,cls,title,c,op)=>{const mv=p===moving,m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:cls.includes('home')?1000:0,icon:L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" style="background:${c}"><b>${html}</b></div>`,iconSize:[24,24],iconAnchor:[12,28]})});
+ const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;if(p.emoji){html=`<span class="pe">${esc(p.emoji)}</span>`;cls+=' emo'}const mv=p===moving,m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:cls.includes('home')?1000:0,icon:L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" data-l="${cls.includes('emo')?(cls.includes('home')?'⌂':esc(labelOf.get(p)||'')):''}" style="--pc:${c};background:${c}"><b>${html}</b></div>`,iconSize:[24,24],iconAnchor:[12,28]})});
   if(mv)m.on('dragend',()=>placeMoved(m.getLatLng()));
   m.on('click',()=>openInfo(p));routeLayer.addLayer(m)};
- t.groups.forEach(g=>{const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
+ t.groups.forEach(g=>{const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
 function fitPts(ps){if(!map||!ps.length)return;if(ps.length===1)return map.setView([ps[0].lat,ps[0].lon],Math.max(map.getZoom(),8));map.fitBounds(ps.map(p=>[p.lat,p.lon]),{padding:[50,50],maxZoom:12})}
 const groupPts=g=>(g.home?[g.home]:[]).concat(g.stops);
 function fitAll(){fitPts(trip().groups.flatMap(groupPts))}
@@ -1269,7 +1302,7 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  const order=isHome?'':`<div class="porder"><span class="pos"><button class="ib" data-pa="earlier" aria-label="Move earlier" ${flat[0]===p?'disabled':''}>‹</button><span class="badge" style="background:${gcol(fp.g)}">${lab(p)}</span><button class="ib" data-pa="later" aria-label="Move later" ${flat[flat.length-1]===p?'disabled':''}>›</button></span>
   <label class="pgl">Group <select class="pgsel gsel" aria-label="Move to group">${G.map(g=>`<option value="${g.id}"${g===fp.g?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>`;
  let sum='';if(window.STANDALONE){if(!w)sum='<p class="pmute">Loading summary…</p>';else if(w.extract)sum=`${w.thumb?`<img class="pimg" src="${esc(w.thumb)}" alt="">`:''}<p class="psum">${esc(w.extract.length>320?w.extract.slice(0,320).replace(/\s\S*$/,'')+'…':w.extract)}</p><a class="plink" href="${esc(w.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a>`;else sum='<p class="pmute">No short summary found for this spot.</p>'}
- return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p><textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
+ return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
  ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}<button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
@@ -1286,12 +1319,14 @@ function replList(){const box=popup&&popup.getElement()&&popup.getElement().quer
 function replSearch(v){repl=search(v).slice(0,5);replList();clearTimeout(rqT);
  if(window.STANDALONE&&v.trim().length>=3)rqT=setTimeout(async()=>{const res=await placeSearch(v,{limit:5,bias:infoFor?{lat:infoFor.lat,lon:infoFor.lon}:viewBias()});
   const add=res.filter(x=>!repl.some(h=>h.n===x.n&&dist(h,x)<5));repl=repl.slice(0,3).concat(add).slice(0,8);replList()},gKey()?650:350)}
-function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='addbase');const p=infoFor;if(!p)return;
+function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='addbase');
+ if(a==='oemo'){if(!offer)return;const e=el.dataset.e;if(e&&offer.stop.emoji!==e)offer.stop.emoji=e;else delete offer.stop.emoji;popup.setContent(offerHtml());return}const p=infoFor;if(!p)return;
  if(a==='replace'){repl=[];popup.setContent(`<div class="pop"><h3>Change ${esc(p.n)}</h3><input class="rq" type="search" placeholder="New place name" aria-label="New place name" autocomplete="off"><div class="rres"></div><p class="pto">Or use Move pin to tap the exact spot.</p><div class="pbtns"><button class="btn sm" data-pa="move">Move pin</button><button class="btn sm" data-pa="back">Back</button></div></div>`);
   setTimeout(()=>{const i=popup.getElement().querySelector('.rq');i&&i.focus()},30);return}
  if(a==='earlier'||a==='later'){const t=trip(),f=findP(p);if(!f||f.i<0)return;const g=f.g,k=t.groups.indexOf(g),up=a==='earlier';let tg=g,j=up?f.i-1:f.i+2;
   if(j<0){if(k===0)return;tg=t.groups[k-1];j=tg.stops.length}else if(j>g.stops.length){if(k===t.groups.length-1)return;tg=t.groups[k+1];j=0}
   moveStop(g,f.i,tg,j);render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));if(tg!==g)toast(`Moved to ${tg.name}`);return}
+ if(a==='emo'){const e=el.dataset.e;if(e&&p.emoji!==e)p.emoji=e;else delete p.emoji;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='visit'){if(p.visited)delete p.visited;else p.visited=true;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='back'){popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='pick'){const c=repl[+el.dataset.k];if(!c)return;const old=p.n;Object.assign(p,{n:c.n,c:c.c,lat:+(+c.lat).toFixed(4),lon:+(+c.lon).toFixed(4)});closeCard();render();map.setView([p.lat,p.lon],Math.max(map.getZoom(),8));toast(`${old} → ${p.n}`);return}const f=findP(p);closeCard();if(!f)return;const g=f.g;
@@ -1314,7 +1349,7 @@ let offer=null;
 function nearGroup(pt){let best=null,bd=1e9;for(const g of trip().groups)for(const q of groupPts(g)){const d=dist(pt,q);if(d<bd){bd=d;best=g}}return bd<=200?best:act()}
 function offerHtml(){const st=offer.stop,G=trip().groups,isNew=offer.gid==='__new',g=isNew?null:(grp(offer.gid)||act());
  const dot=isNew?'var(--mute)':gcol(g),nextName=`Group ${G.length+1}`;
- return `<div class="pop offer"><h3>${esc(st.n)}</h3><p class="pfacts">${st.c?esc(regionName(st.c))+' · ':''}<span class="pco">${st.lat.toFixed(4)}, ${st.lon.toFixed(4)}</span></p>
+ return `<div class="pop offer"><h3>${st.emoji?esc(st.emoji)+' ':''}${esc(st.n)}</h3>${emoRow(st.emoji||'','oemo')}<p class="pfacts">${st.c?esc(regionName(st.c))+' · ':''}<span class="pco">${st.lat.toFixed(4)}, ${st.lon.toFixed(4)}</span></p>
  <div class="pbtns"><button class="btn sm pri" data-pa="add">Add stop</button>${isNew||!g.home?`<button class="btn sm" data-pa="addbase">Add as base</button>`:''}</div>
  <p class="pto">to <span class="gdot" style="background:${dot}"></span><select class="osel gsel" aria-label="Add to group">${G.map(x=>`<option value="${x.id}"${x===g?' selected':''}>${esc(x.name)}</option>`).join('')}<option value="__new"${isNew?' selected':''}>+ New group…</option></select></p>
  ${isNew?`<input class="ngname" type="text" value="${esc(offer.newName!=null?offer.newName:nextName)}" aria-label="New group name" placeholder="${esc(nextName)}">`:''}</div>`}
@@ -1648,7 +1683,7 @@ $('copy').addEventListener('click',async()=>{const t=trip();if(!countPts(t))retu
  t.groups.forEach((g,gi)=>{if(!groupPts(g).length)return;const tr=transfer(t,gi);
   if(tr){const d=dist(tr.o,tr.to),b=modes(d).find(m=>m.best);txt+=`\n   ↓ ${tr.o.n} → ${tr.to.n}: ${fmtKm(d)} km${b?', '+b.n+' ~'+fmtT(b.t):''}\n`}
   txt+=`\n${g.name}${[g.days?'~'+fmtDays(g.days):'',g.home?'base: '+where(g.home):''].filter(Boolean).map((x,i,a)=>i?x:' ('+x).join(', ')}${g.days||g.home?')':''}\n${g.note?'Notes: '+g.note+'\n':''}`;
-  g.stops.forEach((p,i)=>{const og=origin(g,i);let line=`${lab(p)}. ${where(p)}${p.visited?' ✓':''}${p.note?' — '+p.note.replace(/\s+/g,' '):''}`;
+  g.stops.forEach((p,i)=>{const og=origin(g,i);let line=`${lab(p)}. ${p.emoji?p.emoji+' ':''}${where(p)}${p.visited?' ✓':''}${p.note?' — '+p.note.replace(/\s+/g,' '):''}`;
    if(og){const d=dist(og.o,p),b=modes(d).find(m=>m.best);line+=`  (${og.lab} → ${lab(p)}: ${fmtKm(d)} km${b?', '+b.n+' ~'+fmtT(b.t):''})`}txt+=line+'\n'})});
  try{await navigator.clipboard.writeText(txt);toast('Plan copied')}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?'Plan copied':'Copy blocked by the browser')}});
 
