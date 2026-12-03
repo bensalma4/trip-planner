@@ -1027,6 +1027,7 @@ body{font-size:14px}
 @media(max-width:800px){.rname{font-size:16px}}
 .pin .px{position:absolute;left:18px;top:-12px;transform:rotate(45deg);transform-origin:left bottom;font:700 9px/14px Inter,sans-serif;font-style:normal;color:#fff;padding:0 4px;border-radius:7px;border:1.5px solid #fff;white-space:nowrap}
 .twins{margin:0 0 8px;font-size:12px;color:var(--mute)}.twins .tl{font-size:12px;padding:2px 0;min-height:0;margin-right:8px}
+.tab.soft{background:var(--soft);color:var(--ink);border-color:var(--line)}.tab.soft small{color:var(--mute);opacity:1}
 </style>
 </head>
 <body>
@@ -1112,14 +1113,16 @@ if(!db||!db.trips||!Object.keys(db.trips).length){db={cur:'t1',trips:{t1:SAMPLE}
 function fixTrip(t){if(!t.groups){t.groups=[{id:gid(),name:'Group 1',home:t.home||null,stops:t.stops||[],newFrom:t.newFrom}];delete t.stops;delete t.home;delete t.newFrom}
  if(!t.groups.length)t.groups.push({id:gid(),name:'Group 1',home:null,stops:[]});if(!t.groups.some(g=>g.id===t.active))t.active=t.groups[t.groups.length-1].id;if(typeof fixRegions==='function')fixRegions(t);return t}
 Object.values(db.trips).forEach(fixTrip);
-function fixRegions(t){if(!Array.isArray(t.regions))t.regions=[];const ids=new Set(t.regions.map(x=>x.id));t.groups.forEach(g=>{if(g.rid&&!ids.has(g.rid))delete g.rid});if(t.view&&!ids.has(t.view))t.view=''}
+function fixRegions(t){if(!Array.isArray(t.regions))t.regions=[];const ids=new Set(t.regions.map(x=>x.id));t.groups.forEach(g=>{if(g.rid&&!ids.has(g.rid))delete g.rid});if(t.view){if(ids.has(t.view)&&!t.shown)t.shown=[t.view];delete t.view}if(Array.isArray(t.shown)){t.shown=t.shown.filter(id=>id==='__none'||ids.has(id));if(!t.shown.length||!t.regions.length)delete t.shown}}
 Object.values(db.trips).forEach(fixRegions);
 if(!db.trips[db.cur])db.cur=Object.keys(db.trips)[0];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const trip=()=>db.trips[db.cur];
 const grp=id=>trip().groups.find(g=>g.id===id);
-const curRid=()=>{const t=trip();return t.view&&(t.regions||[]).some(x=>x.id===t.view)?t.view:undefined};
-const inView=g=>!curRid()||g.rid===curRid();
+const shownSet=()=>{const t=trip();return Array.isArray(t.shown)&&t.shown.length&&(t.regions||[]).length?new Set(t.shown):null};
+/* the single region being looked at (new groups go there; it can be renamed) */
+const curRid=()=>{const s=shownSet();if(!s||s.size!==1)return undefined;const id=[...s][0];return id==='__none'?undefined:id};
+const inView=g=>{const s=shownSet();return !s||s.has(g.rid||'__none')};
 const visGroups=()=>trip().groups.filter(inView);
 const act=()=>grp(trip().active)||trip().groups[trip().groups.length-1];
 const GC=['#ff6b4a','#2f7de1','#16a37a','#9b51e0','#d99a00','#e64980','#0aa2b5'];
@@ -1177,7 +1180,7 @@ const GRIP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><
 const lab=p=>labelOf.get(p)||'?';
 function origin(g,i){const s=g.stops,p=s[i];if(g.home&&(i===0||p.from==='home'))return{o:g.home,lab:'Home',home:true};if(i>0)return{o:s[i-1],lab:lab(s[i-1]),home:false};return null}
 function transfer(t,gi){const g=t.groups[gi],to=g.home||g.stops[0];if(!to)return null;
- for(let k=gi-1;k>=0;k--){const pg=t.groups[k],ex=pg.home||pg.stops[pg.stops.length-1];if(ex)return{o:ex,to,from:pg}}return null}
+ for(let k=gi-1;k>=0;k--){const pg=t.groups[k],li=pg.stops.length-1,ex=li<0?pg.home:(pg.home&&origin(pg,li).home?pg.home:pg.stops[li]);if(ex)return{o:ex,to,from:pg}}return null}
 const openLegs=new Set();
 function legBody(a,p,fromLab,toLab,key,extra){const d=dist(a,p),ms=modes(d),best=ms.find(m=>m.best),note=legNote(a,p,d);
  return `<details class="ld" data-k="${esc(key)}"${openLegs.has(key)?' open':''}><summary><span class="km">${fmtKm(d)} km</span><span class="lsum">${esc(fromLab)} → ${esc(toLab)}${best?` · ${best.n} ~${fmtT(best.t)}`:''}</span></summary>
@@ -1195,9 +1198,10 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
  let tot=0;G.forEach((g,gi)=>{tot+=groupKm(g);const tr=transfer(t,gi);if(tr)tot+=dist(tr.o,tr.to)});
  const np=countPts(t);
  $('sum').innerHTML=np?`<b>${np} place${np>1?'s':''}</b> in ${G.length} group${G.length>1?'s':''}${(()=>{const all=G.flatMap(g=>g.stops),v=all.filter(p=>p.visited).length;return v?` · <span class="vtag">✓ ${v}/${all.length} visited</span>`:''})()}${G.some(g=>g.days)?` · <b>~${fmtDays(G.reduce((a,g)=>a+(+g.days||0),0))}</b>`:''}${tot?` · <b>${fmtKm(tot)} km</b> of legs · ~${fmtKm(tot*1.25)} km by road`:''}`:'Add stops to see distances';
- const R=t.regions||[],view=curRid();
- if(view&&!inView(act())){const v=G.find(inView);if(v)t.active=v.id}
- $('tabs').innerHTML=R.length?`<div class="tabs" role="tablist">${[{id:'',name:'All'},...R].map(x=>`<button class="tab${(view||'')===x.id?' on':''}" role="tab" aria-selected="${(view||'')===x.id}" data-rg="${x.id}">${esc(x.name)}${x.id?` <small>${G.filter(g=>g.rid===x.id).length}</small>`:''}</button>`).join('')}<button class="tab add" data-rg="__add" aria-label="Add region">+</button></div>
+ const R=t.regions||[],view=curRid(),SS=shownSet();
+ if(SS&&!inView(act())){const v=G.find(inView);if(v)t.active=v.id}
+ const chips=[...R,...(G.some(g=>!g.rid)&&R.length?[{id:'__none',name:'No region'}]:[])];
+ $('tabs').innerHTML=R.length?`<div class="tabs" role="group" aria-label="Regions to show">${`<button class="tab${SS?'':' on'}" aria-pressed="${!SS}" data-rg="">All</button>`}${chips.map(x=>{const on=!SS||SS.has(x.id);return `<button class="tab${on?' on':''}${SS?'':' soft'}" aria-pressed="${on}" data-rg="${x.id}">${esc(x.name)} <small>${G.filter(g=>(g.rid||'__none')===x.id).length}</small></button>`}).join('')}<button class="tab add" data-rg="__add" aria-label="Add region">+</button></div>
   ${view?`<div class="redit"><input class="rname" value="${esc((R.find(x=>x.id===view)||{}).name||'')}" aria-label="Region name"><button class="tl" data-rg="__del">Delete region</button></div>`:''}`:'';
  const a=act();$('addTo').innerHTML=`<span class="gdot" style="background:${gcol(a)}"></span><label for="addSel">Add to</label><select id="addSel" class="gsel">${G.filter(g=>inView(g)||g===a).map(g=>`<option value="${g.id}"${g===a?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option></select>`;
  const flat=[];G.forEach(g=>g.stops.forEach((p,i)=>flat.push(p)));const first=flat[0],last=flat[flat.length-1];
@@ -1686,13 +1690,18 @@ $('ioPanel').addEventListener('click',e=>{const b=e.target.closest('[data-io]');
 /* ---------- regions (tabs that hold groups) ---------- */
 function regionAction(v){const t=trip(),R=t.regions;
  if(v==='__add'){const x={id:'r'+Date.now().toString(36),name:'Region '+(R.length+1)};
-  if(!R.length){t.groups.forEach(g=>{g.rid=x.id})}R.push(x);t.view=x.id;render();const i=document.querySelector('.rname');if(i){i.focus();i.select()}
+  if(!R.length){t.groups.forEach(g=>{g.rid=x.id})}R.push(x);t.shown=[x.id];render();const i=document.querySelector('.rname');if(i){i.focus();i.select()}
   toast(R.length===1?'All groups are in this region. Add another region and move groups with the “Region” menu.':'New region');return}
  if(v==='__del'){const b=document.querySelector('[data-rg="__del"]');if(b&&b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again (groups stay)';return}
-  const id=t.view;t.regions=R.filter(x=>x.id!==id);t.groups.forEach(g=>{if(g.rid===id)delete g.rid});t.view='';render();toast('Region removed. Its groups are under All.');return}
- t.view=v;render();fitAll();if(isMobile()&&sheetState==='full')setSheet('half')}
+  const id=curRid();t.regions=R.filter(x=>x.id!==id);t.groups.forEach(g=>{if(g.rid===id)delete g.rid});delete t.shown;render();toast('Region removed. Its groups are under All.');return}
+ if(v===''){delete t.shown}
+ else{const SS=shownSet();let s=SS?new Set(SS):null;
+  if(!s)s=new Set([v]);else if(s.has(v))s.delete(v);else s.add(v);
+  const all=[...R.map(x=>x.id),...(t.groups.some(g=>!g.rid)?['__none']:[])];
+  if(!s.size||all.every(id=>s.has(id)))delete t.shown;else t.shown=[...s]}
+ render();fitAll();if(isMobile()&&sheetState==='full')setSheet('half')}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)regionAction(b.dataset.rg)});
-$('tabs').addEventListener('change',e=>{if(!e.target.classList.contains('rname'))return;const t=trip(),x=t.regions.find(r=>r.id===t.view),v=e.target.value.trim();if(x&&v){x.name=v;render()}});
+$('tabs').addEventListener('change',e=>{if(!e.target.classList.contains('rname'))return;const t=trip(),x=t.regions.find(r=>r.id===curRid()),v=e.target.value.trim();if(x&&v){x.name=v;render()}});
 $('tabs').addEventListener('keydown',e=>{if(e.target.classList.contains('rname')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.newrow [data-rg]');if(b)regionAction(b.dataset.rg)});
 $('list').addEventListener('change',e=>{if(!e.target.classList.contains('rsel'))return;const g=grp(e.target.dataset.g);if(!g)return;if(e.target.value)g.rid=e.target.value;else delete g.rid;
