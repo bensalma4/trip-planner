@@ -1013,6 +1013,18 @@ body{font-size:14px}
 .epin.vis i::after{content:" ✓"}
 .epin.moving{outline:3px solid var(--acc);outline-offset:3px;border-radius:50%;animation:pinwob 1s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.epin.moving{animation:none}}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -2px 0;padding:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.tab small{color:var(--mute);font-weight:500}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab.on small{color:var(--bg);opacity:.7}
+.tab.add{width:32px;padding:0;color:var(--mute);border-style:dashed}
+.redit{display:flex;align-items:center;gap:10px;margin-top:6px}
+.rname{flex:1;min-width:0;font:600 13px Inter,sans-serif;border:1px solid transparent;border-radius:8px;padding:5px 8px;background:var(--soft);color:var(--ink)}
+.rname:focus{outline:none;border-color:var(--acc);background:var(--bg)}
+.rsel{max-width:140px;margin:0}
+.newrow{display:flex;flex-wrap:wrap;gap:0 16px}
+@media(max-width:800px){.rname{font-size:16px}}
 </style>
 </head>
 <body>
@@ -1030,6 +1042,7 @@ body{font-size:14px}
       <div class="links2"><button class="linkbtn" id="bulkOpen" aria-expanded="false" aria-controls="bulk">+ Add several</button><button class="linkbtn" id="gmOpen" aria-controls="gm">+ Import from Google Maps</button></div>
       <input type="file" id="gmFile" accept=".csv,.json,.geojson,.kml,.zip,text/csv,application/json,application/zip" multiple hidden>
       <p class="addto" id="addTo"></p>
+      <div id="tabs"></div>
       
     </div>
     <div class="body">
@@ -1095,12 +1108,17 @@ let db;
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!db||!db.trips||!Object.keys(db.trips).length){db={cur:'t1',trips:{t1:SAMPLE}}}
 function fixTrip(t){if(!t.groups){t.groups=[{id:gid(),name:'Group 1',home:t.home||null,stops:t.stops||[],newFrom:t.newFrom}];delete t.stops;delete t.home;delete t.newFrom}
- if(!t.groups.length)t.groups.push({id:gid(),name:'Group 1',home:null,stops:[]});if(!t.groups.some(g=>g.id===t.active))t.active=t.groups[t.groups.length-1].id;return t}
+ if(!t.groups.length)t.groups.push({id:gid(),name:'Group 1',home:null,stops:[]});if(!t.groups.some(g=>g.id===t.active))t.active=t.groups[t.groups.length-1].id;if(typeof fixRegions==='function')fixRegions(t);return t}
 Object.values(db.trips).forEach(fixTrip);
+function fixRegions(t){if(!Array.isArray(t.regions))t.regions=[];const ids=new Set(t.regions.map(x=>x.id));t.groups.forEach(g=>{if(g.rid&&!ids.has(g.rid))delete g.rid});if(t.view&&!ids.has(t.view))t.view=''}
+Object.values(db.trips).forEach(fixRegions);
 if(!db.trips[db.cur])db.cur=Object.keys(db.trips)[0];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 const trip=()=>db.trips[db.cur];
 const grp=id=>trip().groups.find(g=>g.id===id);
+const curRid=()=>{const t=trip();return t.view&&(t.regions||[]).some(x=>x.id===t.view)?t.view:undefined};
+const inView=g=>!curRid()||g.rid===curRid();
+const visGroups=()=>trip().groups.filter(inView);
 const act=()=>grp(trip().active)||trip().groups[trip().groups.length-1];
 const GC=['#ff6b4a','#2f7de1','#16a37a','#9b51e0','#d99a00','#e64980','#0aa2b5'];
 const gcol=g=>GC[trip().groups.indexOf(g)%GC.length];
@@ -1139,7 +1157,7 @@ const flights=(a,b)=>`https://www.google.com/travel/flights?q=${encodeURICompone
 
 /* ---------- emoji filter bar ---------- */
 const efbar=document.createElement('div');efbar.className='efbar';efbar.setAttribute('role','toolbar');efbar.setAttribute('aria-label','Filter places by symbol');
-function renderEf(){const t=trip(),cnt={};t.groups.forEach(g=>groupPts(g).forEach(p=>{if(p.emoji)cnt[p.emoji]=(cnt[p.emoji]||0)+1}));
+function renderEf(){const t=trip(),cnt={};visGroups().forEach(g=>groupPts(g).forEach(p=>{if(p.emoji)cnt[p.emoji]=(cnt[p.emoji]||0)+1}));
  const keys=Object.keys(cnt);if(emoFilter&&!cnt[emoFilter])emoFilter='';
  efbar.hidden=!keys.length;efbar.innerHTML=keys.length?`<button class="efc${emoFilter?'':' on'}" data-ef="">All</button>`+keys.map(k=>`<button class="efc${emoFilter===k?' on':''}" data-ef="${esc(k)}" aria-pressed="${emoFilter===k}">${esc(k)} <small>${cnt[k]}</small></button>`).join(''):''}
 efbar.addEventListener('click',e=>{const b=e.target.closest('[data-ef]');if(!b)return;const v=b.dataset.ef;setTimeout(()=>{emoFilter=emoFilter===v?'':v;render();
@@ -1175,9 +1193,13 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
  let tot=0;G.forEach((g,gi)=>{tot+=groupKm(g);const tr=transfer(t,gi);if(tr)tot+=dist(tr.o,tr.to)});
  const np=countPts(t);
  $('sum').innerHTML=np?`<b>${np} place${np>1?'s':''}</b> in ${G.length} group${G.length>1?'s':''}${(()=>{const all=G.flatMap(g=>g.stops),v=all.filter(p=>p.visited).length;return v?` · <span class="vtag">✓ ${v}/${all.length} visited</span>`:''})()}${G.some(g=>g.days)?` · <b>~${fmtDays(G.reduce((a,g)=>a+(+g.days||0),0))}</b>`:''}${tot?` · <b>${fmtKm(tot)} km</b> of legs · ~${fmtKm(tot*1.25)} km by road`:''}`:'Add stops to see distances';
- const a=act();$('addTo').innerHTML=`<span class="gdot" style="background:${gcol(a)}"></span><label for="addSel">Add to</label><select id="addSel" class="gsel">${G.map(g=>`<option value="${g.id}"${g===a?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option></select>`;
+ const R=t.regions||[],view=curRid();
+ if(view&&!inView(act())){const v=G.find(inView);if(v)t.active=v.id}
+ $('tabs').innerHTML=R.length?`<div class="tabs" role="tablist">${[{id:'',name:'All'},...R].map(x=>`<button class="tab${(view||'')===x.id?' on':''}" role="tab" aria-selected="${(view||'')===x.id}" data-rg="${x.id}">${esc(x.name)}${x.id?` <small>${G.filter(g=>g.rid===x.id).length}</small>`:''}</button>`).join('')}<button class="tab add" data-rg="__add" aria-label="Add region">+</button></div>
+  ${view?`<div class="redit"><input class="rname" value="${esc((R.find(x=>x.id===view)||{}).name||'')}" aria-label="Region name"><button class="tl" data-rg="__del">Delete region</button></div>`:''}`:'';
+ const a=act();$('addTo').innerHTML=`<span class="gdot" style="background:${gcol(a)}"></span><label for="addSel">Add to</label><select id="addSel" class="gsel">${G.filter(g=>inView(g)||g===a).map(g=>`<option value="${g.id}"${g===a?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option></select>`;
  const flat=[];G.forEach(g=>g.stops.forEach((p,i)=>flat.push(p)));const first=flat[0],last=flat[flat.length-1];
- $('list').innerHTML=G.map((g,gi)=>{const c=gcol(g),tr=transfer(t,gi),s=g.stops,h=g.home,on=g.id===t.active;
+ $('list').innerHTML=G.map((g,gi)=>{if(!inView(g))return'';const c=gcol(g),tr=transfer(t,gi),s=g.stops,h=g.home,on=g.id===t.active;
   const trHtml=tr?`<div class="leg transfer">${legBody(tr.o,tr.to,tr.o.n,tr.to.n,'T'+g.id)}</div>`:'';
   const head=`<div class="ghead${on?' on':''}"><button class="drag" data-drag="group" data-g="${g.id}" aria-label="Drag to reorder group ${esc(g.name)} (or use arrow keys)">${GRIP}</button><button class="ib chev" data-a="collapse" data-g="${g.id}" aria-expanded="${!g.collapsed}" aria-label="${g.collapsed?'Expand':'Minimize'} ${esc(g.name)}">${g.collapsed?'▸':'▾'}</button>
    <span class="gdot" style="background:${c}"></span><div class="gtitle"><input class="gname" data-g="${g.id}" value="${esc(g.name)}" aria-label="Group name"><div class="gmeta">${g.days?`<span class="gdays">${fmtDays(g.days)}</span> · `:''}${s.length} stop${s.length===1?'':'s'}${h?' · ⌂ '+esc(h.n):''}${groupKm(g)?' · '+fmtKm(groupKm(g))+' km':''}${on?' · <b>active</b>':''}</div></div>
@@ -1190,8 +1212,8 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
   const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name"><div class="scc">${esc(p.c?regionName(p.c):p.lat.toFixed(3)+', '+p.lon.toFixed(3))}${p.visited?' · <span class="vtag">visited</span>':''}</div>${p.note?`<div class="snote">${esc(p.note)}</div>`:''}</div>
    <div class="tools"><button class="ib vis${p.visited?' on':''}" data-a="visit" data-g="${g.id}" data-i="${i}" aria-pressed="${!!p.visited}" aria-label="${p.visited?'Visited':'Mark visited'}" title="${p.visited?'Visited (tap to undo)':'Mark visited'}">${CHECK}</button><button class="ib" data-a="home" data-g="${g.id}" data-i="${i}" aria-label="Make home base" title="Make home base">${HOUSE}</button><button class="ib" data-a="rm" data-g="${g.id}" data-i="${i}" aria-label="Remove">✕</button></div></div></div>`).join('');
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
-   <textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea></div>${homeCard}${body}</div></section>`}).join('')
-  +`<button class="tl newg" data-a="newgroup">+ New group</button>`;
+   <textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}</div></section>`}).join('')
+  +(view&&!G.some(inView)?`<div class="empty">No groups in this region yet.</div>`:'')+`<div class="newrow"><button class="tl newg" data-a="newgroup">+ New group${view?' here':''}</button>${R.length?'':'<button class="tl newg" data-rg="__add">+ Group into regions (e.g. North / South)</button>'}</div>`;
  const sel=$('tripSel');sel.innerHTML=Object.entries(db.trips).map(([k,v])=>`<option value="${k}"${k===db.cur?' selected':''}>${esc(v.name)} (${countPts(v)})</option>`).join('');
  renderEf();drawRoute();save();track()}
 const newStop=(st,g=act())=>{if(g.home&&g.newFrom==='home')st.from='home';if(g.collapsed)g.collapsed=false;g.stops.push(st);return st};
@@ -1252,7 +1274,7 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
  const kmLab=(a,b,d,pts)=>{if(emoFilter)return;const px=map.latLngToContainerPoint([a.lat,a.lon]).distanceTo(map.latLngToContainerPoint([b.lat,b.lon]));
   if(px>=110){const mid=d>300?(pts[Math.floor(pts.length/2)]):[(a.lat+b.lat)/2,(a.lon+b.lon)/2];
   routeLayer.addLayer(L.marker(mid,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:`<span class="klab">${fmtKm(d)} km</span>`,iconSize:null})}))}};
- t.groups.forEach((g,gi)=>{const c=gcol(g),op=g.collapsed?.4:1;
+ t.groups.forEach((g,gi)=>{if(!inView(g))return;const c=gcol(g),op=g.collapsed?.4:1;
   const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
    line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts)})});
@@ -1262,10 +1284,10 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
   const m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:isH?1000:p.emoji?500:0,icon});
   if(mv)m.on('dragend',()=>placeMoved(m.getLatLng()));
   m.on('click',()=>openInfo(p));routeLayer.addLayer(m)};
- t.groups.forEach(g=>{const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
+ t.groups.forEach(g=>{if(!inView(g))return;const c=gcol(g),op=g.collapsed?.55:1;g.stops.forEach(p=>pin(p,lab(p),p.visited?' vis':'',(p.emoji?p.emoji+' ':'')+lab(p)+' · '+p.n+(p.visited?' (visited)':''),c,op));if(g.home)pin(g.home,HOUSE,' homepin','Home: '+g.home.n,c,op)})}
 function fitPts(ps){if(!map||!ps.length)return;if(ps.length===1)return map.setView([ps[0].lat,ps[0].lon],Math.max(map.getZoom(),8));map.fitBounds(ps.map(p=>[p.lat,p.lon]),{padding:[50,50],maxZoom:12})}
 const groupPts=g=>(g.home?[g.home]:[]).concat(g.stops);
-function fitAll(){fitPts(trip().groups.flatMap(groupPts))}
+function fitAll(){const v=visGroups().flatMap(groupPts);fitPts(v.length?v:trip().groups.flatMap(groupPts))}
 
 /* ---------- stop info popup ---------- */
 const isMobile=()=>matchMedia('(max-width:800px)').matches;
@@ -1371,7 +1393,7 @@ function openOffer(o){closeCard();offer=o;infoFor=null;if(ring)ring.remove();
  if(window.STANDALONE&&!o.exact)fetch(`https://photon.komoot.io/reverse?lat=${o.stop.lat}&lon=${o.stop.lon}&lang=en`).then(r=>r.json()).then(j=>{const f=j.features&&j.features[0];if(!f||offer!==o)return;const p=f.properties,nm=p.name||p.street||p.city;if(!nm)return;
   o.stop.n=p.city&&p.city!==nm?nm+', '+p.city:nm;if(p.countrycode)o.stop.c=p.countrycode.toUpperCase();if(popup&&popup.isOpen())popup.setContent(offerHtml())}).catch(()=>{})}
 function commitOffer(asBase){if(!offer)return;const st=offer.stop,t=trip();let g;
- if(offer.gid==='__new'){const nm=(offer.newName||'').trim()||`Group ${t.groups.length+1}`;g={id:gid(),name:nm,home:null,stops:[]};t.groups.push(g)}else g=grp(offer.gid)||act();
+ if(offer.gid==='__new'){const nm=(offer.newName||'').trim()||`Group ${t.groups.length+1}`;g={id:gid(),name:nm,home:null,stops:[],rid:curRid()};t.groups.push(g)}else g=grp(offer.gid)||act();
  t.active=g.id;
  closeCard();
  if(asBase&&!g.home){g.home=st;g.collapsed=false;render();toast(`${st.n} is the base of ${g.name}`)}else{newStop(st,g);render();toast(`Added ${lab(st)} to ${g.name}`)}}
@@ -1537,7 +1559,7 @@ function renderGM(){const G=trip().groups,lists=[...new Set(gmItems.map(x=>x.lis
  <p class="pto">Into ${tgt}</p><div class="bacts"><button class="btn sm pri" data-gm="add" ${n?'':'disabled'}>Add ${n} place${n===1?'':'s'}</button><button class="btn sm" data-gm="close">Cancel</button></div>`)}
 function gmAdd(){const t=trip(),made={};let n=0;
  const groupFor=list=>{if(gmTarget!=='__new'&&gmTarget!=='__perlist')return grp(gmTarget)||act();const key=gmTarget==='__new'?'__one':list;
-  if(!made[key]){const g={id:gid(),name:gmTarget==='__new'?(gmItems[0]&&gmItems[0].list)||'Imported':list,home:null,stops:[]};t.groups.push(g);made[key]=g}return made[key]};
+  if(!made[key]){const g={id:gid(),name:gmTarget==='__new'?(gmItems[0]&&gmItems[0].list)||'Imported':list,home:null,stops:[],rid:curRid()};t.groups.push(g);made[key]=g}return made[key]};
  for(const x of gmItems)if(x.on&&x.cands.length){const c=x.cands[x.sel],st={n:c.n||x.q,c:c.c,lat:+c.lat,lon:+c.lon};if(x.note)st.note=x.note;newStop(st,groupFor(x.list));n++}
  const ng=Object.values(made);if(ng.length)t.active=ng[ng.length-1].id;gmRun++;gmItems=[];gmLists=[];gmShow('');render();fitAll();toast(`Imported ${n} place${n===1?'':'s'}`)}
 $('gmOpen').addEventListener('click',()=>{gmShow(`<p><b>Import from Google Maps</b></p><p class="smute">Pick a file from Google Takeout: the whole Takeout .zip, a list's .csv (in the “Saved” folder), Saved Places.json, or a My Maps .kml.</p>
@@ -1562,8 +1584,8 @@ function stopSlots(){const out=[];document.querySelectorAll('#list .grp').forEac
   const items=[...sec.querySelectorAll('.item')],body=sec.querySelector('.gbody')||sec;
   items.forEach((el,k)=>{const r=el.getBoundingClientRect();out.push({g,j:k,y:r.top,l:r.left,w:r.width})});
   const br=body.getBoundingClientRect(),last=items[items.length-1];out.push({g,j:items.length,y:last?last.getBoundingClientRect().bottom:br.top+br.height/2,l:br.left,w:br.width})});return out}
-function groupSlots(){const secs=[...document.querySelectorAll('#list .grp')];const out=secs.map((el,k)=>{const r=el.getBoundingClientRect();return{j:k,y:r.top-5,l:r.left,w:r.width}});
- const lr=secs[secs.length-1].getBoundingClientRect();out.push({j:secs.length,y:lr.bottom+5,l:lr.left,w:lr.width});return out}
+function groupSlots(){const G=trip().groups,secs=[...document.querySelectorAll('#list .grp')];const out=secs.map(el=>{const r=el.getBoundingClientRect();return{j:G.indexOf(grp(el.dataset.g)),y:r.top-5,l:r.left,w:r.width}});
+ const ls=secs[secs.length-1],lr=ls.getBoundingClientRect();out.push({j:G.indexOf(grp(ls.dataset.g))+1,y:lr.bottom+5,l:lr.left,w:lr.width});return out}
 let drag=null;
 const scroller=()=>isMobile()?document.querySelector('.panel .body'):document.querySelector('.panel');
 $('list').addEventListener('pointerdown',e=>{const h=e.target.closest('.drag');if(!h||e.button>0)return;e.preventDefault();
@@ -1617,7 +1639,7 @@ $('list').addEventListener('click',e=>{if(e.target.closest('button,input,a,summa
  const g=grp(row.dataset.g);if(!g)return;const p=row.classList.contains('home')?g.home:g.stops[+row.dataset.i];if(p)focusPlace(p)});
 
 $('addTo').addEventListener('change',e=>{if(e.target.id!=='addSel')return;const t=trip();
- if(e.target.value==='__new'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[]};t.groups.push(ng);t.active=ng.id;render();toast('New group created');return}
+ if(e.target.value==='__new'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[],rid:curRid()};t.groups.push(ng);t.active=ng.id;render();toast('New group created');return}
  t.active=e.target.value;render()});
 const grow=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
 $('list').addEventListener('input',e=>{if(e.target.classList.contains('gnote'))grow(e.target)});
@@ -1651,6 +1673,20 @@ $('ioPanel').addEventListener('click',e=>{const b=e.target.closest('[data-io]');
   pending.forEach((t,k)=>{const id='t'+Date.now().toString(36)+k;if(a==='add'&&names.has(t.name))t.name+=' (imported)';db.trips[id]=t;if(!first)first=id});
   db.cur=first;const n=pending.length;pending=null;ioPanel('');render();fitAll();toast(a==='replace'?`Loaded ${n} trip${n>1?'s':''}`:`Added ${n} trip${n>1?'s':''}`)}});
 
+/* ---------- regions (tabs that hold groups) ---------- */
+function regionAction(v){const t=trip(),R=t.regions;
+ if(v==='__add'){const x={id:'r'+Date.now().toString(36),name:'Region '+(R.length+1)};
+  if(!R.length){t.groups.forEach(g=>{g.rid=x.id})}R.push(x);t.view=x.id;render();const i=document.querySelector('.rname');if(i){i.focus();i.select()}
+  toast(R.length===1?'All groups are in this region. Add another region and move groups with the “Region” menu.':'New region');return}
+ if(v==='__del'){const b=document.querySelector('[data-rg="__del"]');if(b&&b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again (groups stay)';return}
+  const id=t.view;t.regions=R.filter(x=>x.id!==id);t.groups.forEach(g=>{if(g.rid===id)delete g.rid});t.view='';render();toast('Region removed. Its groups are under All.');return}
+ t.view=v;render();fitAll();if(isMobile()&&sheetState==='full')setSheet('half')}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)regionAction(b.dataset.rg)});
+$('tabs').addEventListener('change',e=>{if(!e.target.classList.contains('rname'))return;const t=trip(),x=t.regions.find(r=>r.id===t.view),v=e.target.value.trim();if(x&&v){x.name=v;render()}});
+$('tabs').addEventListener('keydown',e=>{if(e.target.classList.contains('rname')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.newrow [data-rg]');if(b)regionAction(b.dataset.rg)});
+$('list').addEventListener('change',e=>{if(!e.target.classList.contains('rsel'))return;const g=grp(e.target.dataset.g);if(!g)return;if(e.target.value)g.rid=e.target.value;else delete g.rid;
+ const nm=(trip().regions.find(x=>x.id===g.rid)||{}).name;render();toast(nm?`${g.name} → ${nm}`:`${g.name} has no region`)});
 /* ---------- list actions ---------- */
 let gdelArm=null;
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const t=trip(),a=b.dataset.a,g=grp(b.dataset.g),i=+b.dataset.i,s=g&&g.stops;
@@ -1659,7 +1695,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
  else if(a==='visit'){const p=s[i];if(p.visited)delete p.visited;else p.visited=true;toast(p.visited?`✓ ${p.n} visited`:`${p.n} not visited`)}
  else if(a==='dplus'||a==='dminus'){const v=Math.max(0,(+g.days||0)+(a==='dplus'?1:-1));if(v)g.days=v;else delete g.days}
  else if(a==='gfit'){fitPts(groupPts(g));return}
- else if(a==='newgroup'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[]};t.groups.push(ng);t.active=ng.id;render();
+ else if(a==='newgroup'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[],rid:curRid()};t.groups.push(ng);t.active=ng.id;render();
   const inp=document.querySelector(`.gname[data-g="${ng.id}"]`);if(inp){inp.select();inp.scrollIntoView({block:'center'})}toast('New group: search or tap the map to add stops');return}
  else if(a==='gdel'){if(gdelArm!==g.id){gdelArm=g.id;b.textContent='?';b.title='Tap again to delete';toast(`Tap ✕ again to delete ${g.name}${groupPts(g).length?' and its '+groupPts(g).length+' places':''}`);setTimeout(()=>{if(gdelArm===g.id){gdelArm=null;render()}},3000);return}
   gdelArm=null;t.groups.splice(t.groups.indexOf(g),1);if(!t.groups.length)t.groups.push({id:gid(),name:'Group 1',home:null,stops:[]});fixTrip(t)}
@@ -1673,7 +1709,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
  else if(a==='all-home'){s.forEach(p=>p.from='home');g.newFrom='home'}
  else if(a==='all-chain'){s.forEach(p=>delete p.from);g.newFrom='prev'}
  else return;render()});
-$('list').addEventListener('change',e=>{const el=e.target,g=grp(el.dataset.g);if(!g)return;const v=el.value.trim();
+$('list').addEventListener('change',e=>{const el=e.target;if(el.classList.contains('rsel'))return;const g=grp(el.dataset.g);if(!g)return;const v=el.value.trim();
  if(el.classList.contains('dnum')){const n=Math.round(parseFloat(v)*2)/2;if(n>0)g.days=n;else delete g.days;return render()}
  if(el.classList.contains('gnote')){if(v)g.note=v;else delete g.note;return render()}
  if(!v)return render();
@@ -1690,7 +1726,7 @@ $('delTrip').addEventListener('click',()=>{const b=$('delTrip');if(b.dataset.arm
 $('tripSel').addEventListener('change',e=>{db.cur=e.target.value;render();fitAll()});
 $('copy').addEventListener('click',async()=>{const t=trip();if(!countPts(t))return toast('No stops to copy');
  const where=p=>p.n+(p.c?', '+regionName(p.c):'');let txt=t.name+'\n';
- t.groups.forEach((g,gi)=>{if(!groupPts(g).length)return;const tr=transfer(t,gi);
+ let lastR=null;t.groups.forEach((g,gi)=>{if(!groupPts(g).length)return;if((t.regions||[]).length&&g.rid!==lastR){lastR=g.rid;const rn=(t.regions.find(x=>x.id===g.rid)||{}).name||'Other';txt+=`\n=== ${rn} ===\n`}const tr=transfer(t,gi);
   if(tr){const d=dist(tr.o,tr.to),b=modes(d).find(m=>m.best);txt+=`\n   ↓ ${tr.o.n} → ${tr.to.n}: ${fmtKm(d)} km${b?', '+b.n+' ~'+fmtT(b.t):''}\n`}
   txt+=`\n${g.name}${[g.days?'~'+fmtDays(g.days):'',g.home?'base: '+where(g.home):''].filter(Boolean).map((x,i,a)=>i?x:' ('+x).join(', ')}${g.days||g.home?')':''}\n${g.note?'Notes: '+g.note+'\n':''}`;
   g.stops.forEach((p,i)=>{const og=origin(g,i);let line=`${lab(p)}. ${p.emoji?p.emoji+' ':''}${where(p)}${p.visited?' ✓':''}${p.note?' — '+p.note.replace(/\s+/g,' '):''}`;
