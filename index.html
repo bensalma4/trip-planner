@@ -1055,6 +1055,7 @@ body{font-size:14px}
 .msec .sync{margin:0;border:0;padding:0}.msec .bar{border:0;margin:8px 0 0;padding:0}.msec .trips{margin:0}
 .msec #gmOpen{margin-bottom:8px}
 @media(max-width:800px){.menu{width:100vw}}
+.emo.mine{background:var(--soft)}
 </style>
 </head>
 <body>
@@ -1202,7 +1203,14 @@ let labelOf=new Map();
 const EMOJIS=[['🏨','Stay'],['☕','Café'],['🍽️','Food'],['🍸','Bar'],['🏛️','Sight'],['🌳','Nature'],['🏖️','Beach'],['🛍️','Shopping'],['📸','Photo spot'],['⭐','Must see']];
 const firstEmoji=v=>{v=(v||'').trim();if(!v)return'';try{const it=new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(v)[Symbol.iterator]().next();return it.value?it.value.segment:''}catch(e){return Array.from(v).slice(0,2).join('')}};
 let emoFilter='';
-function emoRow(cur,act){return `<div class="emos" role="group" aria-label="Map symbol">${EMOJIS.map(([e,l])=>`<button class="emo${cur===e?' on':''}" data-pa="${act}" data-e="${e}" title="${l}" aria-label="${l}" aria-pressed="${cur===e}">${e}</button>`).join('')}<input class="emoin" data-act="${act}" maxlength="8" placeholder="+" aria-label="Any other emoji" value="${cur&&!EMOJIS.some(x=>x[0]===cur)?esc(cur):''}">${cur?`<button class="emo clr" data-pa="${act}" data-e="" aria-label="Remove symbol" title="Remove symbol">✕</button>`:''}</div>`}
+/* the user's own emoji library: every custom emoji used before stays one tap away */
+const EK='tripPlanner.emojis',isPreset=e=>EMOJIS.some(x=>x[0]===e);
+const emoLib=()=>{try{return JSON.parse(localStorage.getItem(EK))||[]}catch(e){return[]}};
+const saveEmoLib=a=>{try{localStorage.setItem(EK,JSON.stringify(a.slice(0,30)))}catch(e){}};
+function addEmo(e){if(!e||isPreset(e))return;const a=emoLib().filter(x=>x!==e);a.unshift(e);saveEmoLib(a);if(typeof cloudChanged==='function')cloudChanged()}
+function usedEmojis(){const out=[];Object.values(db.trips).forEach(t=>(t.groups||[]).forEach(g=>[g.home,...(g.stops||[])].forEach(p=>{if(p&&p.emoji&&!isPreset(p.emoji)&&!out.includes(p.emoji))out.push(p.emoji)})));return out}
+const myEmojis=()=>[...new Set([...emoLib(),...usedEmojis()])].filter(e=>!isPreset(e));
+function emoRow(cur,act){const mine=myEmojis();return `<div class="emos" role="group" aria-label="Map symbol">${EMOJIS.map(([e,l])=>`<button class="emo${cur===e?' on':''}" data-pa="${act}" data-e="${e}" title="${l}" aria-label="${l}" aria-pressed="${cur===e}">${e}</button>`).join('')}${mine.map(e=>`<button class="emo mine${cur===e?' on':''}" data-pa="${act}" data-e="${esc(e)}" title="Used before" aria-pressed="${cur===e}">${esc(e)}</button>`).join('')}<input class="emoin" data-act="${act}" maxlength="8" placeholder="+" aria-label="Any other emoji" value="">${cur?`<button class="emo clr" data-pa="${act}" data-e="" aria-label="Remove symbol" title="Remove symbol">✕</button>`:''}</div>`}
 const CHECK='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const fmtDays=d=>(+d%1?(+d).toFixed(1):+d)+(+d===1?' day':' days');
 const GRIP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
@@ -1283,7 +1291,7 @@ function initMap(){
 }
 function initCard(){const el=card;$('map').appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
-  el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);const isOffer=ev.target.dataset.act==='oemo';
+  el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);addEmo(e);const isOffer=ev.target.dataset.act==='oemo';
    if(isOffer&&offer){if(e)offer.stop.emoji=e;else delete offer.stop.emoji;setTimeout(()=>popup.setContent(offerHtml()),0)}else if(infoFor){if(e)infoFor.emoji=e;else delete infoFor.emoji;render();const p=infoFor;setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0)}return}
   if(ev.target.classList.contains('pnotein')&&infoFor){const v=ev.target.value.trim();if(v)infoFor.note=v;else delete infoFor.note;render();return}
   if(ev.target.classList.contains('pgsel')&&infoFor){const p=infoFor,f=findP(p),tg=grp(ev.target.value);if(f&&tg&&tg!==f.g){moveStop(f.g,f.i,tg,tg.stops.length);render();setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0);toast(`Moved to ${tg.name}`)}return}
@@ -1800,7 +1808,7 @@ const SK='tripPlanner.sync',GH='https://api.github.com',GFILE='trip-planner.json
 let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
 const saveS=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
 let syncState=S.token?'idle':'off',syncMsg='',pushT=null,applying=false,pendingRemote=null,retryT=null;
-const payload=()=>JSON.stringify({app:'trip-planner',v:1,trips:db.trips,settings:{gkey:gKey()||undefined}},(k,v)=>(k==='collapsed'||k==='open')?undefined:v);
+const payload=()=>JSON.stringify({app:'trip-planner',v:1,trips:db.trips,settings:{gkey:gKey()||undefined,emojis:emoLib().length?emoLib():undefined}},(k,v)=>(k==='collapsed'||k==='open')?undefined:v);
 let lastPayload=(S.token||S.fbUid)&&!S.dirty?payload():null;
 const canSync=!!window.STANDALONE;
 const FBC=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey?window.FIREBASE_CONFIG:null,useFB=canSync&&!!FBC;
@@ -1817,7 +1825,8 @@ function handleErr(e){if(e.status===401)setSync('error','GitHub rejected the tok
  else{setSync('offline','Offline. Changes are kept here and will sync when you are back online.');clearTimeout(retryT);retryT=setTimeout(pull,30000)}}
 function cloudChanged(){if(useFB){if(applying||!fbUser||S.fbUid!==fbUser.uid)return;S.dirty=true;saveS();clearTimeout(pushT);pushT=setTimeout(()=>fbPush(false),1200);if(['ok','idle'].includes(syncState))setSync('pending');return}
  if(applying||!S.token||!S.gistId)return;S.dirty=true;saveS();clearTimeout(pushT);pushT=setTimeout(()=>push(false),1500);if(syncState==='ok'||syncState==='idle')setSync('pending')}
-function applyRemote(remote,updated){const rk=remote.settings&&remote.settings.gkey;if(rk&&rk!==gKey()){try{localStorage.setItem(GKEY,rk)}catch(e){}setTimeout(()=>{toast('Google places key loaded from your cloud copy. Reloading…');setTimeout(()=>location.reload(),1200)},300)}
+function applyRemote(remote,updated){const re=remote.settings&&remote.settings.emojis;if(Array.isArray(re)){const merged=[...new Set([...emoLib(),...re])];saveEmoLib(merged)}
+ const rk=remote.settings&&remote.settings.gkey;if(rk&&rk!==gKey()){try{localStorage.setItem(GKEY,rk)}catch(e){}setTimeout(()=>{toast('Google places key loaded from your cloud copy. Reloading…');setTimeout(()=>location.reload(),1200)},300)}
  applying=true;const cur=db.cur;let trips=remote.trips||{};if(!Object.keys(trips).length)trips={t1:{name:'My trip',groups:[]}};
  db.trips=trips;Object.values(db.trips).forEach(fixTrip);db.cur=db.trips[cur]?cur:Object.keys(db.trips)[0];closeCard();render();if(map)fitAll();applying=false;
  S.lastRemote=updated;S.dirty=false;lastPayload=payload();saveS();setSync('ok')}
