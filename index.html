@@ -802,6 +802,9 @@ body.isdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .pin b{transform:rotate(45deg);color:#fff;font:700 14px Archivo,sans-serif}
 .clab{font-size:11px;font-weight:500;color:var(--city);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none}
 .clab i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--city);margin-right:4px;vertical-align:middle}
+.mdot{width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);box-sizing:border-box;cursor:pointer}.mdot.hd{width:14px;height:14px;border-radius:4px}.mdot.vis{opacity:.55}
+.klab.kv{display:inline-flex;align-items:center;gap:4px}.klab.kv i{font-style:normal;font-size:12px;line-height:1}
+button.mode{border:0;cursor:pointer;font:inherit;color:inherit}button.mode.sug{box-shadow:inset 0 0 0 1px var(--acc)}.vhint{font-size:11px;margin:6px 0 0}
 .klab{background:var(--bg);color:var(--ink);font:600 12px Inter,sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none;display:inline-block;transform:translate(-50%,-50%)}
 .leaflet-control-layers-toggle{width:auto!important;height:auto!important;padding:9px 12px;font:600 14px Inter,sans-serif;color:#14232a;text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Map type"}
@@ -1232,6 +1235,9 @@ const fmtKm=k=>k<10?k.toFixed(1):Math.round(k).toLocaleString('en');
 function fmtT(h){if(h<1)return Math.max(5,Math.round(h*60/5)*5)+' min';if(h<10){const H=Math.floor(h),m=Math.round((h-H)*60/10)*10;return m===60?(H+1)+' h':H+' h'+(m?' '+m+' min':'')}if(h<36)return Math.round(h)+' h';return (h/24).toFixed(1).replace('.0','')+' days'}
 
 /* transport heuristics: rough door-to-door averages */
+const MICON={'Walk':'🚶','Bike':'🚲','Metro / bus':'🚌','Taxi':'🚕','Car':'🚗','Train / bus':'🚆','Flight':'✈️','Ferry':'⛴️'};
+function modeList(d,via){const ms=modes(d);if(d>=2&&d<=600)ms.push({n:'Ferry',t:d*1.15/30+.5,best:false});if(via&&!ms.some(m=>m.n===via))ms.push({n:via,t:null,best:false});return ms}
+function viaOf(a,p,via){if(!via)return null;const m=modeList(dist(a,p),via).find(x=>x.n===via);return m}
 function modes(d){const road=d*1.25,m=[];
  if(d<=6)m.push(['Walk',road/5]);
  if(d<=40)m.push(['Bike',road/16]);
@@ -1289,19 +1295,21 @@ const fmtDays=d=>(+d%1?(+d).toFixed(1):+d)+(+d===1?' day':' days');
 const GRIP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
 const lab=p=>labelOf.get(p)||'?';
 function origin(g,i){const s=g.stops,p=s[i];if(g.home&&(i===0||p.from==='home'))return{o:g.home,lab:'Home',home:true};if(i>0)return{o:s[i-1],lab:lab(s[i-1]),home:false};return null}
+function exitOf(g){return g.stops.find(x=>x.exit)||(g.exit==='base'&&g.home)||g.stops[g.stops.length-1]||g.home||null}
+function setExit(g,p){g.stops.forEach(x=>delete x.exit);delete g.exit;if(!p)return;if(p===g.home)g.exit='base';else p.exit=true}
 function transfer(t,gi){const g=t.groups[gi],to=g.home||g.stops[0];if(!to)return null;
- for(let k=gi-1;k>=0;k--){const pg=t.groups[k],li=pg.stops.length-1,ex=li<0?pg.home:(pg.home&&origin(pg,li).home?pg.home:pg.stops[li]);if(ex)return{o:ex,to,from:pg}}return null}
+ for(let k=gi-1;k>=0;k--){const pg=t.groups[k],li=pg.stops.length-1,ex=exitOf(pg);if(ex)return{o:ex,to,from:pg}}return null}
 const openLegs=new Set();
-function legBody(a,p,fromLab,toLab,key,extra){const d=dist(a,p),ms=modes(d),best=ms.find(m=>m.best),note=legNote(a,p,d);
- return `<details class="ld" data-k="${esc(key)}"${openLegs.has(key)?' open':''}><summary><span class="km">${fmtKm(d)} km</span><span class="lsum">${esc(fromLab)} → ${esc(toLab)}${best?` · ${best.n} ~${fmtT(best.t)}`:''}</span></summary>
+function legBody(a,p,fromLab,toLab,key,extra,ref){const via=ref&&ref.via,d=dist(a,p),ms=modeList(d,via),ch=via&&ms.find(m=>m.n===via),best=ch||ms.find(m=>m.best),note=legNote(a,p,d);
+ return `<details class="ld" data-k="${esc(key)}"${openLegs.has(key)?' open':''}><summary><span class="km">${fmtKm(d)} km</span><span class="lsum">${esc(fromLab)} → ${esc(toLab)}${best?` · ${ch?MICON[best.n]+' ':''}${best.n}${best.t!=null?' ~'+fmtT(best.t):''}`:''}</span></summary>
    <div class="ldet"><p class="lroad">~${fmtKm(d*1.25)} km by road${extra||''}</p>
-   <div class="modes">${ms.map(m=>`<span class="mode${m.best?' best':''}">${m.n} ~${fmtT(m.t)}</span>`).join('')}</div>
+   <div class="modes">${ms.map(m=>ref?`<button class="mode${ch?(m===ch?' best':''):(m.best?' sug':'')}" data-a="via" data-g="${ref.g}" data-i="${ref.i}" data-m="${esc(m.n)}" aria-pressed="${m===ch}">${MICON[m.n]||''} ${m.n}${m.t!=null?' ~'+fmtT(m.t):''}</button>`:`<span class="mode${m.best?' best':''}">${m.n} ~${fmtT(m.t)}</span>`).join('')}</div>${ref?`<p class="pmute vhint">${ch?'Tap again to clear.':'Tap how you plan to travel. It shows on the map.'}</p>`:''}
    ${note?`<p class="note">${note}</p>`:''}
    <div class="links"><a href="${gmaps(a,p,'transit')}" target="_blank" rel="noopener">Transit</a><a href="${gmaps(a,p,'driving')}" target="_blank" rel="noopener">Driving</a><a href="${r2r(a,p)}" target="_blank" rel="noopener">Rome2Rio</a>${d>=250?`<a href="${flights(a,p)}" target="_blank" rel="noopener">Flights</a>`:''}</div></div></details>`}
 const keyOf=p=>p.lat+','+p.lon+','+p.n;
 function legHtml(g,i){const p=g.stops[i],og=origin(g,i);if(!og)return'';
  const seg=g.home&&i>0?`<div class="seg" role="group" aria-label="Leg to ${lab(p)} starts from"><button data-a="from-prev" data-g="${g.id}" data-i="${i}" aria-pressed="${!og.home}">${lab(g.stops[i-1])}</button><button data-a="from-home" data-g="${g.id}" data-i="${i}" aria-pressed="${og.home}" aria-label="From home">${HOUSE}</button></div>`:'';
- const d=dist(og.o,p);return `<div class="leg${og.home?' fromhome':''}">${seg}${legBody(og.o,p,og.lab,lab(p),'L'+keyOf(p),og.home?` · round trip ~${fmtKm(d*2.5)} km`:'')}</div>`}
+ const d=dist(og.o,p);return `<div class="leg${og.home?' fromhome':''}">${seg}${legBody(og.o,p,og.lab,lab(p),'L'+keyOf(p),og.home?` · round trip ~${fmtKm(d*2.5)} km`:'',{g:g.id,i,via:p.via})}</div>`}
 function groupKm(g){let k=0;g.stops.forEach((p,i)=>{const og=origin(g,i);if(og)k+=dist(og.o,p)});return k}
 function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=$('gmini');if(m)m.textContent=t.name;}
  labelOf=new Map();let n=0;G.forEach(g=>g.stops.forEach(p=>labelOf.set(p,letter(n++))));
@@ -1316,16 +1324,16 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
  const a=act();$('addTo').innerHTML=`<span class="gdot" style="background:${gcol(a)}"></span><label for="addSel">Add to</label><select id="addSel" class="gsel">${G.filter(g=>inView(g)||g===a).map(g=>`<option value="${g.id}"${g===a?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option></select>`;
  const flat=[];G.forEach(g=>g.stops.forEach((p,i)=>flat.push(p)));const first=flat[0],last=flat[flat.length-1];
  $('list').innerHTML=G.map((g,gi)=>{if(!inView(g))return'';const c=gcol(g),tr=transfer(t,gi),s=g.stops,h=g.home,on=g.id===t.active;
-  const trHtml=tr?`<div class="leg transfer">${legBody(tr.o,tr.to,tr.o.n,tr.to.n,'T'+g.id)}</div>`:'';
+  const trHtml=tr?(()=>{const pg=tr.from,xs=pg.stops.find(x=>x.exit),mode=xs?'pin':pg.exit==='base'&&pg.home?'base':'last',show=(pg.home&&pg.stops.length)||xs;return`<div class="leg transfer">${show?`<div class="seg" role="group" aria-label="Leave ${esc(pg.name)} from"><button data-a="exit-last" data-g="${pg.id}" aria-pressed="${mode==='last'}" title="Leave from the last place in the list">Last place</button>${pg.home?`<button data-a="exit-base" data-g="${pg.id}" aria-pressed="${mode==='base'}" title="Leave from the base">${HOUSE} Base</button>`:''}${xs?`<button aria-pressed="true" title="Exit point set on this place. Pick another option to clear it." data-a="noop" data-g="${pg.id}">⇥ ${esc(lab(xs))}</button>`:''}</div>`:''}${legBody(tr.o,tr.to,tr.o.n,tr.to.n,'T'+g.id,'',{g:g.id,i:'T',via:g.via})}</div>`})():'';
   const head=`<div class="ghead${on?' on':''}"><button class="drag" data-drag="group" data-g="${g.id}" aria-label="Drag to reorder group ${esc(g.name)} (or use arrow keys)">${GRIP}</button><button class="ib chev" data-a="collapse" data-g="${g.id}" aria-expanded="${!!g.open}" aria-label="${g.open?'Minimize':'Expand'} ${esc(g.name)}">${g.open?'▾':'▸'}</button>
    <span class="gdot" style="background:${c}"></span><div class="gtitle"><input class="gname" data-g="${g.id}" value="${esc(g.name)}" aria-label="Group name"><div class="gmeta">${g.days?`<span class="gdays">${fmtDays(g.days)}</span> · `:''}${s.length} stop${s.length===1?'':'s'}${h?' · ⌂ '+esc(h.n):''}${groupKm(g)?' · '+fmtKm(groupKm(g))+' km':''}${on?' · <b>active</b>':''}</div></div>
    <button class="ib" data-a="gfit" data-g="${g.id}" aria-label="Show ${esc(g.name)} on map" title="Show on map">◎</button><button class="ib" data-a="gdel" data-g="${g.id}" aria-label="Delete group ${esc(g.name)}" title="Delete group">✕</button></div>`;
   if(!g.open)return trHtml+`<section class="grp min" data-g="${g.id}" style="--gc:${c}">${head}</section>`;
-  const homeCard=h?`<div class="home" data-g="${g.id}" title="Show on map"><span class="badge hb" style="background:${c}">${HOUSE}</span><div><input class="sname" data-g="${g.id}" data-i="home" value="${esc(h.n)}" aria-label="Home base name"><div class="scc">Base${h.c?' · '+esc(regionName(h.c)):''}</div>${h.note?`<div class="snote">${esc(h.note)}</div>`:''}</div>
+  const homeCard=h?`<div class="home" data-g="${g.id}" title="Show on map"><span class="badge hb" style="background:${c}">${HOUSE}</span><div><input class="sname" data-g="${g.id}" data-i="home" value="${esc(h.n)}" aria-label="Home base name"><div class="scc">Base${h.c?' · '+esc(regionName(h.c)):''}${g.exit==='base'&&!s.some(x=>x.exit)?' · ⇥ exit':''}</div>${h.note?`<div class="snote">${esc(h.note)}</div>`:''}</div>
    <div class="tools"><button class="ib" data-a="unhome" data-g="${g.id}" aria-label="Turn home base back into a stop" title="Turn back into a stop">✕</button></div>
    ${s.length?`<div class="homeacts"><button class="tl" data-a="all-home" data-g="${g.id}">All from home</button><button class="tl" data-a="all-chain" data-g="${g.id}">Chain in order</button></div>`:''}</div>`
    :'';
-  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name">${p.note?'<span class="nico" title="Has a note">✎</span>':''}${p.visited?'<span class="vico" title="Visited">✓</span>':''}</div></div>`).join('');
+  const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name">${p.note?'<span class="nico" title="Has a note">✎</span>':''}${p.visited?'<span class="vico" title="Visited">✓</span>':''}${p.exit?'<span class="nico" title="Exit point of this group">⇥</span>':''}</div></div>`).join('');
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
    <button class="tl gsort" data-a="gsort" data-g="${g.id}" title="Order the places so each one is next to the one before">⇅ Sort by distance</button><textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}</div></section>`}).join('')
   +(view&&!G.some(inView)?`<div class="empty">No groups in this region yet.</div>`:'')+`<div class="newrow"><button class="tl newg" data-a="newgroup">+ New group${view?' here':''}</button><button class="tl newg" data-cg="open">+ Group by country</button>${R.length?'':'<button class="tl newg" data-rg="__add">+ Group into regions (e.g. North / South)</button>'}</div>`;
@@ -1387,16 +1395,18 @@ function drawCities(){if(!cities.length||tilesOk)return;cityLayer.clearLayers();
   cityLayer.addLayer(L.marker([c.lat,c.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:`<span class="clab"><i></i>${esc(c.n)}</span>`,iconSize:null,iconAnchor:[3,7]})}));c._v=1;if(++n>140)break}}
 function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
  const line=(pts,o)=>{if(emoFilter)o={...o,op:o.op*.25};routeLayer.addLayer(L.polyline(pts,{color:'#ffffff',weight:4,opacity:.35*o.op,interactive:false}));routeLayer.addLayer(L.polyline(pts,Object.assign({weight:2,lineCap:'round',interactive:false},o,{opacity:.95*o.op})))};
- const kmLab=(a,b,d,pts)=>{if(emoFilter)return;const px=map.latLngToContainerPoint([a.lat,a.lon]).distanceTo(map.latLngToContainerPoint([b.lat,b.lon]));
-  if(px>=110){const mid=d>300?(pts[Math.floor(pts.length/2)]):[(a.lat+b.lat)/2,(a.lon+b.lon)/2];
-  routeLayer.addLayer(L.marker(mid,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:`<span class="klab">${fmtKm(d)} km</span>`,iconSize:null})}))}};
+ const kmLab=(a,b,d,pts,via)=>{if(emoFilter||map.getZoom()<5)return;const px=map.latLngToContainerPoint([a.lat,a.lon]).distanceTo(map.latLngToContainerPoint([b.lat,b.lon])),v=viaOf(a,b,via);
+  if(px>=(v?150:110)){const mid=d>300?(pts[Math.floor(pts.length/2)]):[(a.lat+b.lat)/2,(a.lon+b.lon)/2];
+  routeLayer.addLayer(L.marker(mid,{interactive:false,keyboard:false,icon:L.divIcon({className:'',html:v?`<span class="klab kv"><i>${MICON[v.n]||''}</i>${v.t!=null?fmtT(v.t)+' · ':''}${fmtKm(d)} km</span>`:`<span class="klab">${fmtKm(d)} km</span>`,iconSize:null})}))}};
  t.groups.forEach((g,gi)=>{if(!inView(g))return;const c=gcol(g),op=1;
-  const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts)}
+  const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts,g.via)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
-   line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts)})});
+   line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts,b.via)})});
  const pinQ=[];const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;pinQ.push([p,html,cls,title,c,op])};
+ const DOT=map.getZoom()<6;
  const pinNow=(p,html,cls,title,c,op,extra)=>{const mv=p===moving,isH=cls.includes('home'),tag=[isH?'⌂':esc(labelOf.get(p)||''),...extra].join('·');
-  const icon=p.emoji?L.divIcon({className:'',html:`<div class="epin${p.visited?' vis':''}${mv?' moving':''}" style="--pc:${c}"><span class="pe">${esc(p.emoji)}</span><i>${tag}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]})
+  const icon=DOT&&!mv?L.divIcon({className:'',html:`<div class="mdot${isH?' hd':''}${p.visited?' vis':''}" style="background:${c}"></div>`,iconSize:isH?[14,14]:[11,11],iconAnchor:isH?[7,7]:[5.5,5.5]})
+   :p.emoji?L.divIcon({className:'',html:`<div class="epin${p.visited?' vis':''}${mv?' moving':''}" style="--pc:${c}"><span class="pe">${esc(p.emoji)}</span><i>${tag}</i></div>`,iconSize:[34,34],iconAnchor:[17,17]})
    :L.divIcon({className:'',html:`<div class="pin${cls}${mv?' moving':''}" style="background:${c}"><b>${html}</b>${extra.length?`<em class="px" style="background:${c}">+${extra.join('·')}</em>`:''}</div>`,iconSize:[24,24],iconAnchor:[12,28]});
   const m=L.marker([p.lat,p.lon],{draggable:mv,autoPan:true,title,opacity:op,zIndexOffset:isH?1000:p.emoji?500:0,icon});
   if(mv)m.on('dragend',()=>placeMoved(m.getLatLng()));
@@ -1460,7 +1470,7 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  let sum='';if(window.STANDALONE){if(!w)sum='<p class="pmute">Loading summary…</p>';else if(w.extract)sum=`${w.thumb?`<img class="pimg" src="${esc(w.thumb)}" alt="">`:''}<p class="psum">${esc(w.extract.length>320?w.extract.slice(0,320).replace(/\s\S*$/,'')+'…':w.extract)}</p><a class="plink" href="${esc(w.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a>`;else sum='<p class="pmute">No short summary found for this spot.</p>'}
  return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${(()=>{const tw=twinsOf(p);return tw.length?`<p class="twins">Also in the trip as ${tw.map((q,k)=>`<button class="tl" data-pa="twin" data-k="${k}">${findP(q)&&findP(q).i<0?'⌂ base of '+esc(findP(q).g.name):esc(lab(q))+' · '+esc(findP(q).g.name)}</button>`).join(' ')}</p>`:''})()}${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
- ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}<button class="btn sm" data-pa="dup" title="Add this place again, e.g. to end the trip where it started">Duplicate</button><button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
+ ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}${(()=>{const on=p.exit||(isHome&&fp.g.exit==='base');return`<button class="btn sm${on?' von':''}" data-pa="exit" title="Where this group ends: the next group starts from here">${on?'⇥ Exit point':'Set as exit'}</button>`})()}<button class="btn sm" data-pa="dup" title="Add this place again, e.g. to end the trip where it started">Duplicate</button><button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
  if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p&&!(document.activeElement&&document.activeElement.classList.contains('pnotein')))popup.setContent(infoHtml(p,w))})}
 async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>{const r=await fetch(W+'api/rest_v1/page/summary/'+encodeURIComponent(t.replace(/ /g,'_')));if(!r.ok)return null;const j=await r.json();
@@ -1468,7 +1478,7 @@ async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>
  try{let w=/^(Spot near|Pinned spot)/.test(p.n)?null:await sumOf(p.n.split(',')[0]);
   if(!w){const g=await (await fetch(`${W}w/api.php?action=query&list=geosearch&gscoord=${p.lat}|${p.lon}&gsradius=10000&gslimit=1&format=json&origin=*`)).json();const hit=g.query&&g.query.geosearch[0];if(hit)w=await sumOf(hit.title)}
   return w||{}}catch(e){return{}}}
-function makeHome(g,i){const p=g.stops.splice(i,1)[0];delete p.from;if(g.home)g.stops.splice(i,0,g.home);g.home=p;toast(`${p.n} is now the base of ${g.name}`)}
+function makeHome(g,i){const p=g.stops.splice(i,1)[0];delete p.from;if(p.exit){delete p.exit;g.exit='base'}else if(g.exit==='base')delete g.exit;if(g.home)g.stops.splice(i,0,g.home);g.home=p;toast(`${p.n} is now the base of ${g.name}`)}
 let repl=[],rqT;
 function replList(){const box=popup&&popup.getElement()&&popup.getElement().querySelector('.rres');if(!box)return;
  box.innerHTML=repl.length?repl.map((c,k)=>`<button class="rpick" data-pa="pick" data-k="${k}">${esc(c.place?c.n+(c.sub?', '+c.sub:''):c.n+(c.c?', '+regionName(c.c):''))}</button>`).join(''):''}
@@ -1485,6 +1495,7 @@ function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='add
  if(a==='twin'){const q=twinsOf(p)[+el.dataset.k];if(q)openInfo(q);return}
  if(a==='dup'){const g=act(),c={n:p.n,c:p.c,lat:p.lat,lon:p.lon};if(p.emoji)c.emoji=p.emoji;newStop(c,g);render();openInfo(c);toast(`Copied as ${lab(c)} to ${g.name}. Use Group or ‹ › to place it.`);return}
  if(a==='emo'){const e=el.dataset.e;if(e&&p.emoji!==e)p.emoji=e;else delete p.emoji;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
+ if(a==='exit'){const f=findP(p);if(!f)return;const on=p.exit||(f.i<0&&f.g.exit==='base');setExit(f.g,on?null:p);render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));toast(on?`${f.g.name} leaves from its last place`:`${f.g.name} now leaves from ${p.n}`);return}
  if(a==='visit'){if(p.visited)delete p.visited;else p.visited=true;render();popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='back'){popup.setContent(infoHtml(p,wikiCache[p.n+p.lat]));return}
  if(a==='pick'){const c=repl[+el.dataset.k];if(!c)return;const old=p.n;Object.assign(p,{n:c.n,c:c.c,lat:+(+c.lat).toFixed(4),lon:+(+c.lon).toFixed(4)});closeCard();render();map.setView([p.lat,p.lon],Math.max(map.getZoom(),8));toast(`${old} → ${p.n}`);return}const f=findP(p);closeCard();if(!f)return;const g=f.g;
@@ -1702,7 +1713,7 @@ $('gm').addEventListener('change',e=>{if(e.target.classList.contains('gq'))retur
  const x=gmItems[+el.dataset.gi];if(!x)return;if(el.type==='checkbox')x.on=el.checked;else x.sel=+el.value;renderGM()});
 
 /* ---------- drag to reorder ---------- */
-function moveStop(fg,i,tg,j){const p=fg.stops.splice(i,1)[0];if(fg===tg){if(j>i)j--}else{delete p.from;if(tg.home&&tg.newFrom==='home')p.from='home';tg.open=true}
+function moveStop(fg,i,tg,j){const p=fg.stops.splice(i,1)[0];if(fg===tg){if(j>i)j--}else{delete p.from;delete p.exit;if(tg.home&&tg.newFrom==='home')p.from='home';tg.open=true}
  tg.stops.splice(Math.max(0,Math.min(j,tg.stops.length)),0,p);return p}
 function moveGroup(i,j){const G=trip().groups,g=G.splice(i,1)[0];if(j>i)j--;G.splice(j,0,g)}
 function stopSlots(){const out=[];document.querySelectorAll('#list .grp').forEach(sec=>{const g=grp(sec.dataset.g);if(!g)return;
@@ -1836,6 +1847,10 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
  else if(a==='visit'){const p=s[i];if(p.visited)delete p.visited;else p.visited=true;toast(p.visited?`✓ ${p.n} visited`:`${p.n} not visited`)}
  else if(a==='dplus'||a==='dminus'){const v=Math.max(0,(+g.days||0)+(a==='dplus'?1:-1));if(v)g.days=v;else delete g.days}
  else if(a==='gfit'){fitPts(groupPts(g));return}
+ else if(a==='exit-base'){setExit(g,g.home)}
+ else if(a==='exit-last'){setExit(g,null)}
+ else if(a==='noop'){return}
+ else if(a==='via'){const tg=b.dataset.i==='T'?g:s[i];if(!tg)return;const m=b.dataset.m;if(tg.via===m)delete tg.via;else tg.via=m}
  else if(a==='gsort'){if(sortGroup(g))toast(`${g.name}: sorted by distance`);else return toast('Nothing to sort yet')}
  else if(a==='newgroup'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[],rid:curRid()};t.groups.push(ng);t.active=ng.id;render();
   const inp=document.querySelector(`.gname[data-g="${ng.id}"]`);if(inp){inp.select();inp.scrollIntoView({block:'center'})}toast('New group: search or tap the map to add stops');return}
