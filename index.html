@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trips">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* required styles */
 
@@ -1056,24 +1056,85 @@ body{font-size:14px}
 .msec #gmOpen{margin-bottom:8px}
 @media(max-width:800px){.menu{width:100vw}}
 .emo.mine{background:var(--soft)}
+
+/* ===== Google-Maps-like frame ===== */
+:root{--ui:#1a73e8;--ui2:light-dark(#e8f0fe,#1f3a5f);--uitxt:light-dark(#1967d2,#8ab4f8);--sur:light-dark(#fff,#202124);--ink:light-dark(#202124,#e8eaed);--mute:light-dark(#5f6368,#9aa0a6);--line:light-dark(#dadce0,#3c4043);--soft:light-dark(#f1f3f4,#2d2e31);--bg:var(--sur);--sh:0 1px 2px rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);--acc2:var(--uitxt)}
+body,input,select,textarea,button{font-family:Roboto,Arial,sans-serif!important}
+.tripname,.gname,h1,.km,.mhead b,.pop h3{font-family:Roboto,Arial,sans-serif!important}
+body{overflow:hidden}
+.app{display:block;height:100svh}
+#map{position:fixed!important;inset:0;height:auto!important;z-index:1}
+/* top: search pill + chips */
+.topbar{position:fixed;z-index:1600;top:12px;left:12px;width:400px;height:48px;display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--sur);border-radius:24px;box-shadow:var(--sh)}
+.topbar .search{flex:1;position:static}
+.topbar #q{border:0!important;background:none!important;min-height:44px;padding:0 6px;font-size:16px;color:var(--ink);box-shadow:none}
+.topbar .ib{width:40px;height:40px;border-radius:50%;color:var(--mute)}
+.topbar .res{left:0;right:0;top:54px;border-radius:12px;border:0;box-shadow:var(--sh);background:var(--sur)}
+.chips{position:fixed;z-index:1500;top:16px;left:424px;right:12px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.chips[hidden]{display:none}.chips::-webkit-scrollbar{display:none}
+.chips #tabs,.chips #efslot{display:contents}
+.chips .tabs{display:contents}
+.chips .efbar{position:static!important;display:contents}
+.chips .efbar[hidden]{display:none!important}
+.tab,.efc{flex:none;height:32px;padding:0 12px;border-radius:16px;border:0!important;background:var(--sur)!important;color:var(--ink)!important;font:500 14px Roboto,Arial,sans-serif;box-shadow:var(--sh);white-space:nowrap;cursor:pointer}
+.tab.on:not(.soft),.efc.on{background:var(--ui2)!important;color:var(--uitxt)!important}
+.tab small,.efc small{color:var(--mute)!important}
+.tab.add{width:32px;padding:0;color:var(--mute)!important}
+/* side panel (desktop) */
+.panel{position:fixed;z-index:1400;left:12px;top:var(--topH,72px);bottom:12px;width:400px;background:var(--sur);border:0!important;border-radius:16px;box-shadow:var(--sh);overflow-y:auto;transition:transform .25s ease}
+body.pclosed .panel{transform:translateX(calc(-100% - 24px))}
+.ptoggle{position:fixed;z-index:1401;left:412px;top:calc(var(--topH,72px) + 14px);width:24px;height:48px;border:0;border-radius:0 8px 8px 0;background:var(--sur);box-shadow:var(--sh);color:var(--mute);cursor:pointer;font-size:18px;transition:left .25s ease}
+body.pclosed .ptoggle{left:0}
+.head{position:static!important;padding:14px 16px 8px!important;border-bottom:1px solid var(--line)}
+.trow .tripname{font:500 20px Roboto,Arial,sans-serif!important;color:var(--ink)}
+.sum{font-size:12.5px;color:var(--mute)}
+.linkbtn,.tl,.slink,.links a,.plink{color:var(--uitxt)!important}
+.btn{border-radius:18px!important;border:1px solid var(--line)!important;color:var(--uitxt);background:var(--sur);font-weight:500}
+.btn.pri{background:var(--ui)!important;border-color:var(--ui)!important;color:#fff!important}
+.btn.pri:disabled{opacity:.45}
+.gsel,.trips select{border-radius:8px!important}
+.grp{border-radius:12px;border:1px solid var(--line);border-top-width:1px;border-left:4px solid var(--gc);box-shadow:none}
+.grp.min{border-left:4px solid var(--gc)}
+.gsort{font-size:12px;padding:4px 0;min-height:28px}
+.cgl{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+/* place card: the side panel on desktop */
+.card{position:fixed!important;z-index:1450;left:12px!important;right:auto!important;top:var(--topH,72px)!important;bottom:12px;width:400px!important;max-height:none!important;border-radius:16px;box-shadow:var(--sh);padding:16px 18px}
+.card .pop h3{font-size:22px;font-weight:400;margin-right:36px}
+.card .pbtns{gap:8px}
+.leaflet-bottom.leaflet-right .leaflet-control{margin-right:12px}.leaflet-bottom .leaflet-control-zoom{margin-bottom:24px}
+.leaflet-control-zoom a,.leaflet-control-layers{border-radius:8px!important;box-shadow:var(--sh)!important;border:0!important}
+.leaflet-bar{border:0!important;box-shadow:var(--sh)!important;border-radius:8px!important}
+.menu{z-index:2600}
+@media(max-width:800px){
+  .topbar{left:10px;right:10px;width:auto;top:10px}
+  .chips{left:0;right:0;top:66px;padding:0 10px}
+  .ptoggle{display:none}
+  .panel{left:0!important;right:0!important;width:auto!important;top:auto!important;bottom:0!important;border-radius:16px 16px 0 0!important;transform:none!important;overflow:hidden!important;display:flex!important;flex-direction:column}
+  .head{border-bottom:0}
+  .card{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;max-height:62svh!important;height:auto;border-radius:16px 16px 0 0!important;z-index:2100;padding:18px 16px 22px;box-shadow:0 -2px 12px rgba(0,0,0,.25)}
+  .card::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:-8px auto 10px}
+  .leaflet-top.leaflet-right{top:calc(var(--topH,70px) - 6px)}
+}
 </style>
 </head>
 <body>
+<div class="topbar" id="topbar"><button class="ib" id="menuBtn" aria-label="Trips and settings" title="Trips and settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="search">
+        <input id="q" type="search" autocomplete="off" placeholder="Search places to add" aria-label="Search a city">
+        <ul class="res" id="res" role="listbox"></ul>
+      </div><button class="ib cloud off" id="cloudBtn" aria-label="Cloud sync" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 18h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.3 9.1 4.5 4.5 0 0 0 7 18z"/></svg><i></i></button></div>
+<div class="chips" id="chips" hidden><div id="tabs"></div><div id="efslot"></div></div>
+<button class="ptoggle" id="ptoggle" aria-label="Hide the list" title="Hide the list">‹</button>
 <div class="app">
   <div id="map"><div class="loading" id="loading">Loading map…</div></div>
   <section class="panel" id="panel">
     <div class="grab" id="grab" role="button" tabindex="0" aria-label="Resize the list (tap to cycle)"><span class="gmini" id="gmini"></span><span class="gbar"></span><span class="gbtns"><button class="ib" id="shMin" aria-label="Minimize the list" title="Minimize">⌄</button><button class="ib" id="shMax" aria-label="Full-screen list" title="Full screen">⌃</button></span></div>
     <div class="head">
-      <div class="trow"><input class="tripname" id="tripName" aria-label="Trip name" value="My trip"><button class="ib cloud off" id="cloudBtn" aria-label="Cloud sync" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 18h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.3 9.1 4.5 4.5 0 0 0 7 18z"/></svg><i></i></button><button class="ib" id="menuBtn" aria-label="Trips and settings" title="Trips and settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="ib" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button><button class="ib" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button></div>
+      <div class="trow"><input class="tripname" id="tripName" aria-label="Trip name" value="My trip"><button class="ib" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button><button class="ib" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button></div>
       <p class="sum" id="sum">Add stops to see distances</p>
-      <div class="search">
-        <input id="q" type="search" autocomplete="off" placeholder="Add a stop: city or place" aria-label="Search a city">
-        <ul class="res" id="res" role="listbox"></ul>
-      </div>
       <div class="links2"><button class="linkbtn" id="bulkOpen" aria-expanded="false" aria-controls="bulk">+ Add several</button><button class="linkbtn" id="gmOpen" aria-controls="gm">+ Import from Google Maps</button></div>
       <input type="file" id="gmFile" accept=".csv,.json,.geojson,.kml,.zip,text/csv,application/json,application/zip" multiple hidden>
       <p class="addto" id="addTo"></p>
-      <div id="tabs"></div>
+      <div id="redit"></div>
       
     </div>
     <div class="body">
@@ -1197,6 +1258,18 @@ function renderEf(){const t=trip(),cnt={};visGroups().forEach(g=>groupPts(g).for
  efbar.hidden=!keys.length;efbar.innerHTML=keys.length?`<button class="efc${emoFilter?'':' on'}" data-ef="">All</button>`+keys.map(k=>`<button class="efc${emoFilter===k?' on':''}" data-ef="${esc(k)}" aria-pressed="${emoFilter===k}">${esc(k)} <small>${cnt[k]}</small></button>`).join(''):''}
 efbar.addEventListener('click',e=>{const b=e.target.closest('[data-ef]');if(!b)return;const v=b.dataset.ef;setTimeout(()=>{emoFilter=emoFilter===v?'':v;render();
  if(emoFilter&&map){const ps=trip().groups.flatMap(groupPts).filter(p=>p.emoji===emoFilter);if(ps.length)fitPts(ps)}},0)});
+/* ---------- Google-Maps-like frame: floating search, chips, side panel / bottom sheet ---------- */
+function layoutTop(){const c=$('chips');const has=!!$('tabs').innerHTML||!efbar.hidden;c.hidden=!has;
+ requestAnimationFrame(()=>{const tb=$('topbar').getBoundingClientRect();const ch=has?c.getBoundingClientRect():null;
+  const top=Math.round(Math.max(tb.bottom,ch&&isMobile()?ch.bottom:0))+10;document.documentElement.style.setProperty('--topH',top+'px')})}
+addEventListener('resize',()=>layoutTop());
+function panelRight(){if(isMobile()||document.body.classList.contains('pclosed'))return 0;const r=$('panel').getBoundingClientRect();return r.right}
+/* nearest-neighbour route from the base (or first place), then 2-opt to remove crossings */
+function sortGroup(g){const s=g.stops;if(s.length<2)return false;const start=g.home||null;const rest=s.slice();let cur=start||rest.shift(),out=start?[]:[cur];
+ while(rest.length){let bi=0,bd=1e9;rest.forEach((p,k)=>{const d=dist(cur,p);if(d<bd){bd=d;bi=k}});cur=rest.splice(bi,1)[0];out.push(cur)}
+ const path=start?[start,...out]:out,L=path.length,D=(a,b)=>dist(path[a],path[b]);let improved=true,guard=0;
+ while(improved&&guard++<60){improved=false;for(let i=1;i<L-1;i++)for(let k=i+1;k<L;k++){const a=D(i-1,i)+(k+1<L?D(k,k+1):0),b=D(i-1,k)+(k+1<L?D(i,k+1):0);if(b+1e-9<a){path.splice(i,k-i+1,...path.slice(i,k+1).reverse());improved=true}}}
+ g.stops=start?path.slice(1):path;return true}
 /* ---------- render list ---------- */
 const HOUSE='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>';
 let labelOf=new Map();
@@ -1238,8 +1311,8 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
  const R=t.regions||[],view=curRid(),SS=shownSet();
  if(SS&&!inView(act())){const v=G.find(inView);if(v)t.active=v.id}
  const chips=[...R,...(G.some(g=>!g.rid)&&R.length?[{id:'__none',name:'No region'}]:[])];
- $('tabs').innerHTML=R.length?`<div class="tabs" role="group" aria-label="Regions to show">${`<button class="tab${SS?'':' on'}" aria-pressed="${!SS}" data-rg="">All</button>`}${chips.map(x=>{const on=!SS||SS.has(x.id);return `<button class="tab${on?' on':''}${SS?'':' soft'}" aria-pressed="${on}" data-rg="${x.id}">${esc(x.name)} <small>${G.filter(g=>(g.rid||'__none')===x.id).length}</small></button>`}).join('')}<button class="tab add" data-rg="__add" aria-label="Add region">+</button></div>
-  ${view?`<div class="redit"><input class="rname" value="${esc((R.find(x=>x.id===view)||{}).name||'')}" aria-label="Region name"><button class="tl" data-rg="__del">Delete region</button></div>`:''}`:'';
+ $('tabs').innerHTML=R.length?`<div class="tabs" role="group" aria-label="Regions to show">${`<button class="tab${SS?'':' on'}" aria-pressed="${!SS}" data-rg="">All</button>`}${chips.map(x=>{const on=!SS||SS.has(x.id);return `<button class="tab${on?' on':''}${SS?'':' soft'}" aria-pressed="${on}" data-rg="${x.id}">${esc(x.name)} <small>${G.filter(g=>(g.rid||'__none')===x.id).length}</small></button>`}).join('')}<button class="tab add" data-rg="__add" aria-label="Add region">+</button></div>`:'';
+ $('redit').innerHTML=R.length&&view?`${`<div class="redit"><input class="rname" value="${esc((R.find(x=>x.id===view)||{}).name||'')}" aria-label="Region name"><button class="tl" data-rg="__del">Delete region</button></div>`}`:'';
  const a=act();$('addTo').innerHTML=`<span class="gdot" style="background:${gcol(a)}"></span><label for="addSel">Add to</label><select id="addSel" class="gsel">${G.filter(g=>inView(g)||g===a).map(g=>`<option value="${g.id}"${g===a?' selected':''}>${esc(g.name)}</option>`).join('')}<option value="__new">+ New group…</option></select>`;
  const flat=[];G.forEach(g=>g.stops.forEach((p,i)=>flat.push(p)));const first=flat[0],last=flat[flat.length-1];
  $('list').innerHTML=G.map((g,gi)=>{if(!inView(g))return'';const c=gcol(g),tr=transfer(t,gi),s=g.stops,h=g.home,on=g.id===t.active;
@@ -1254,10 +1327,10 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
    :'';
   const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name">${p.note?'<span class="nico" title="Has a note">✎</span>':''}${p.visited?'<span class="vico" title="Visited">✓</span>':''}</div></div>`).join('');
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
-   <textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}</div></section>`}).join('')
-  +(view&&!G.some(inView)?`<div class="empty">No groups in this region yet.</div>`:'')+`<div class="newrow"><button class="tl newg" data-a="newgroup">+ New group${view?' here':''}</button>${R.length?'':'<button class="tl newg" data-rg="__add">+ Group into regions (e.g. North / South)</button>'}</div>`;
+   <button class="tl gsort" data-a="gsort" data-g="${g.id}" title="Order the places so each one is next to the one before">⇅ Sort by distance</button><textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}</div></section>`}).join('')
+  +(view&&!G.some(inView)?`<div class="empty">No groups in this region yet.</div>`:'')+`<div class="newrow"><button class="tl newg" data-a="newgroup">+ New group${view?' here':''}</button><button class="tl newg" data-cg="open">+ Group by country</button>${R.length?'':'<button class="tl newg" data-rg="__add">+ Group into regions (e.g. North / South)</button>'}</div>`;
  const sel=$('tripSel');sel.innerHTML=Object.entries(db.trips).map(([k,v])=>`<option value="${k}"${k===db.cur?' selected':''}>${esc(v.name)} (${countPts(v)})</option>`).join('');
- renderEf();drawRoute();save();track()}
+ renderEf();layoutTop();drawRoute();save();track()}
 const newStop=(st,g=act())=>{if(g.home&&g.newFrom==='home')st.from='home';g.open=true;g.stops.push(st);return st};
 
 /* ---------- map ---------- */
@@ -1266,7 +1339,7 @@ const probe=document.createElement('i');probe.style.display='none';document.body
 function cv(v){probe.style.color=`var(${v})`;return getComputedStyle(probe).color}
 function colors(){return{land:cv('--land'),border:cv('--border')}}
 function initMap(){
- map=L.map('map',{worldCopyJump:true,zoomControl:true,attributionControl:!!window.STANDALONE,minZoom:2,maxZoom:window.STANDALONE?18:12,preferCanvas:true}).setView([40,20],4);
+ map=L.map('map',{worldCopyJump:true,zoomControl:false,attributionControl:!!window.STANDALONE,minZoom:2,maxZoom:window.STANDALONE?18:12,preferCanvas:true}).setView([40,20],4);
  if(window.STANDALONE){const esri='https://server.arcgisonline.com/ArcGIS/rest/services/';
   const bases={
    'Streets':L.tileLayer(esri+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'}),
@@ -1277,19 +1350,20 @@ function initMap(){
   if(gKey()){bases['Google']=googleTiles('roadmap');bases['Google satellite']=googleTiles('satellite')}
   let saved;try{saved=localStorage.getItem('tripPlanner.base')}catch(e){}
   const first=bases[saved]||bases.Streets;first.addTo(map);
-  L.control.layers(bases,null,{position:'topright'}).addTo(map);
+  L.control.layers(bases,null,{position:isMobile()?'topright':'bottomright'}).addTo(map);
   const onBase=l=>{if(!cityLayer)return;tilesOk=!(l instanceof L.LayerGroup)||l instanceof L.TileLayer;if(!tilesOk)drawCities();else cityLayer.clearLayers()};
   tilesOk=first instanceof L.TileLayer;
   map.on('baselayerchange',e=>{try{localStorage.setItem('tripPlanner.base',e.name)}catch(_){}onBase(e.layer)});
   Object.values(bases).forEach(l=>l.on&&l.on('tileload',()=>{$('loading')&&$('loading').remove()}))}
+ if(!isMobile())L.control.zoom({position:'bottomright'}).addTo(map);
  map.createPane('base').style.zIndex=150;
- $('map').appendChild(efbar);L.DomEvent.disableClickPropagation(efbar);L.DomEvent.disableScrollPropagation(efbar);
+ $('efslot').appendChild(efbar);
  cityLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);
  map.on('moveend',drawCities);map.on('zoomend',drawRoute);
  map.on('click',e=>{if(moving)return placeMoved(e.latlng);if(!card.hidden){closeCard();return}offerAt(e.latlng)});
  initCard();
 }
-function initCard(){const el=card;$('map').appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
+function initCard(){const el=card;document.body.appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
   el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);addEmo(e);const isOffer=ev.target.dataset.act==='oemo';
    if(isOffer&&offer){if(e)offer.stop.emoji=e;else delete offer.stop.emoji;setTimeout(()=>popup.setContent(offerHtml()),0)}else if(infoFor){if(e)infoFor.emoji=e;else delete infoFor.emoji;render();const p=infoFor;setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0)}return}
@@ -1333,14 +1407,16 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
   pinNow(main[0],main[1],main[2],main[3]+(rest.length?' (also '+rest.join(', ')+')':''),main[4],main[5],moving&&main[0]===moving?[]:rest)})}
 const spotKey=p=>(+p.lat).toFixed(4)+','+(+p.lon).toFixed(4);
 const twinsOf=p=>trip().groups.flatMap(groupPts).filter(q=>q!==p&&spotKey(q)===spotKey(p));
-function fitPts(ps){if(!map||!ps.length)return;if(ps.length===1)return map.setView([ps[0].lat,ps[0].lon],Math.max(map.getZoom(),8));map.fitBounds(ps.map(p=>[p.lat,p.lon]),{padding:[50,50],maxZoom:12})}
+function fitPts(ps){if(!map||!ps.length)return;const top=(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topH'))||70)+20;
+ if(ps.length===1){map.setView([ps[0].lat,ps[0].lon],Math.max(map.getZoom(),8));return reveal({lat:ps[0].lat,lng:ps[0].lon})}
+ map.fitBounds(ps.map(p=>[p.lat,p.lon]),{paddingTopLeft:[panelRight()+40,top],paddingBottomRight:[40,(isMobile()?sheetH():0)+40],maxZoom:12})}
 const groupPts=g=>(g.home?[g.home]:[]).concat(g.stops);
 function fitAll(){const v=visGroups().flatMap(groupPts);fitPts(v.length?v:trip().groups.flatMap(groupPts))}
 
 /* ---------- stop info popup ---------- */
 const isMobile=()=>matchMedia('(max-width:800px)').matches;
 /* bottom sheet (phones) */
-const SHEET=()=>{const hh=document.querySelector('.panel .head').offsetHeight+40;return{min:40,peek:Math.min(hh,Math.round(innerHeight*.45)),half:Math.max(hh+120,Math.round(innerHeight*.5)),full:innerHeight}};
+const SHEET=()=>{const hh=document.querySelector('.panel .head').offsetHeight+40;return{min:40,peek:Math.min(hh,Math.round(innerHeight*.45)),half:Math.max(hh+120,Math.round(innerHeight*.5)),full:innerHeight-(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topH'))||70)+4}};
 let sheetState='half';
 const sheetH=()=>isMobile()?$('panel').getBoundingClientRect().height:0;
 function setSheet(st,px){if(!isMobile())return;const S=SHEET();if(st)sheetState=st;const h=px!=null?px:S[sheetState];
@@ -1367,9 +1443,9 @@ function fitCard(){if(card.hidden)return;if(isMobile())card.style.maxHeight=Math
 function openCard(html,ll){cardLL=ll;card.hidden=false;popup.setContent(html);card.scrollTop=0;requestAnimationFrame(()=>reveal(ll))}
 function closeCard(){if(card.hidden)return;card.hidden=true;card.innerHTML='';offer=null;if(ring){ring.remove();ring=null}}
 /* pan so the point sits in the part of the map that the card and the list don't cover */
-function reveal(ll){if(!map||!ll)return;const W=map.getSize().x,H=map.getSize().y,r=card.getBoundingClientRect(),m=$('map').getBoundingClientRect();
- let x0=0,x1=W,y0=0,y1=H;
- if(isMobile()){y0=card.hidden?0:r.bottom-m.top+8;y1=H-sheetH()}else if(!card.hidden){x1=r.left-m.left-8}
+function reveal(ll){if(!map||!ll)return;const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect(),top=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topH'))||70;
+ let x0=0,x1=W,y0=top,y1=H;
+ if(isMobile()){y1=card.hidden?H-sheetH():r.top-8}else{x0=Math.max(card.hidden?0:r.right,panelRight())+8}
  if(y1-y0<80)y0=Math.max(0,y1-80);
  const pt=map.latLngToContainerPoint(ll),tx=(x0+x1)/2,ty=(y0+y1)/2;
  if(pt.x<x0+30||pt.x>x1-30||pt.y<y0+30||pt.y>y1-30)map.panBy([pt.x-tx,pt.y-ty],{animate:true})}
@@ -1464,7 +1540,7 @@ function pick(i){const c=hits[i];if(!c||!map)return;$('q').value='';hits=[];show
 let rq;$('q').addEventListener('input',e=>{const v=e.target.value;hits=search(v);hi=0;showRes();
  clearTimeout(rq);if(window.STANDALONE&&v.trim().length>=3)rq=setTimeout(async()=>{const res=await placeSearch(v,{limit:6,bias:viewBias()});if($('q').value!==v)return;
   const add=res.filter(x=>!hits.some(h=>h.n===x.n&&dist(h,x)<5));hits=(gKey()?hits.slice(0,3):hits.slice(0,5)).concat(add).slice(0,10);showRes()},gKey()?650:350)});
-$('q').addEventListener('focus',()=>{if(isMobile()&&sheetState!=='full')setSheet('full')});
+$('q').addEventListener('focus',()=>{if(isMobile()&&sheetState==='full')setSheet('half')});
 $('q').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){hi=Math.min(hi+1,hits.length-1);showRes();e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(hi-1,0);showRes();e.preventDefault()}else if(e.key==='Enter'){pick(hi);e.preventDefault()}else if(e.key==='Escape'){hits=[];showRes()}});
 /* ---------- place search providers: Google Places (with the user's key) or Photon ---------- */
 const GKEY='tripPlanner.gkey';
@@ -1737,11 +1813,21 @@ function regionAction(v){const t=trip(),R=t.regions;
   if(!s.size||all.every(id=>s.has(id)))delete t.shown;else t.shown=[...s]}
  render();fitAll();if(isMobile()&&sheetState==='full')setSheet('half')}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)regionAction(b.dataset.rg)});
-$('tabs').addEventListener('change',e=>{if(!e.target.classList.contains('rname'))return;const t=trip(),x=t.regions.find(r=>r.id===curRid()),v=e.target.value.trim();if(x&&v){x.name=v;render()}});
-$('tabs').addEventListener('keydown',e=>{if(e.target.classList.contains('rname')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('redit').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)regionAction(b.dataset.rg)});
+$('redit').addEventListener('change',e=>{if(!e.target.classList.contains('rname'))return;const t=trip(),x=t.regions.find(r=>r.id===curRid()),v=e.target.value.trim();if(x&&v){x.name=v;render()}});
+$('redit').addEventListener('keydown',e=>{if(e.target.classList.contains('rname')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.newrow [data-rg]');if(b)regionAction(b.dataset.rg)});
 $('list').addEventListener('change',e=>{if(!e.target.classList.contains('rsel'))return;const g=grp(e.target.dataset.g);if(!g)return;if(e.target.value)g.rid=e.target.value;else delete g.rid;
  const nm=(trip().regions.find(x=>x.id===g.rid)||{}).name;render();toast(nm?`${g.name} → ${nm}`:`${g.name} has no region`)});
+/* ---------- group by country ---------- */
+function countryOf(p){if(p.c)return p.c;const nn=nearest(p.lat,p.lon);return nn&&nn.d<120?nn.c.c:''}
+function countryPanel(){const t=trip(),cnt={};t.groups.forEach(g=>g.stops.forEach(p=>{const c=countryOf(p);if(c)cnt[c]=(cnt[c]||0)+1}));
+ const rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);let el=$('cgp');if(!el){el=document.createElement('div');el.id='cgp';el.className='gmp'}
+ el.innerHTML=rows.length?`<p><b>Group by country</b><br><span class="smute">Moves every place in that country into one new group.</span></p><div class="cgl">${rows.map(([c,n])=>`<button class="btn sm" data-cg="${c}">${esc(regionName(c))} <span class="smute">${n}</span></button>`).join('')}</div><div class="bacts"><button class="btn sm" data-cg="close">Cancel</button></div>`:`<p class="smute">No places with a country yet.</p><div class="bacts"><button class="btn sm" data-cg="close">OK</button></div>`;
+ $('list').appendChild(el);el.scrollIntoView({block:'nearest',behavior:'smooth'})}
+function groupByCountry(cc){const t=trip(),moved=[];t.groups.forEach(g=>{g.stops=g.stops.filter(p=>{if(countryOf(p)===cc){delete p.from;moved.push(p);return false}return true})});
+ if(!moved.length)return;const ng={id:gid(),name:regionName(cc),home:null,stops:moved,rid:curRid(),open:true};t.groups.push(ng);t.active=ng.id;render();fitPts(moved);toast(`Moved ${moved.length} place${moved.length>1?'s':''} to ${ng.name}`)}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-cg]');if(!b)return;const v=b.dataset.cg;if(v==='open')return countryPanel();if(v==='close'){const el=$('cgp');if(el)el.remove();return}groupByCountry(v)});
 /* ---------- list actions ---------- */
 let gdelArm=null;
 $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const t=trip(),a=b.dataset.a,g=grp(b.dataset.g),i=+b.dataset.i,s=g&&g.stops;
@@ -1750,6 +1836,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
  else if(a==='visit'){const p=s[i];if(p.visited)delete p.visited;else p.visited=true;toast(p.visited?`✓ ${p.n} visited`:`${p.n} not visited`)}
  else if(a==='dplus'||a==='dminus'){const v=Math.max(0,(+g.days||0)+(a==='dplus'?1:-1));if(v)g.days=v;else delete g.days}
  else if(a==='gfit'){fitPts(groupPts(g));return}
+ else if(a==='gsort'){if(sortGroup(g))toast(`${g.name}: sorted by distance`);else return toast('Nothing to sort yet')}
  else if(a==='newgroup'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[],rid:curRid()};t.groups.push(ng);t.active=ng.id;render();
   const inp=document.querySelector(`.gname[data-g="${ng.id}"]`);if(inp){inp.select();inp.scrollIntoView({block:'center'})}toast('New group: search or tap the map to add stops');return}
  else if(a==='gdel'){if(gdelArm!==g.id){gdelArm=g.id;b.textContent='?';b.title='Tap again to delete';toast(`Tap ✕ again to delete ${g.name}${groupPts(g).length?' and its '+groupPts(g).length+' places':''}`);setTimeout(()=>{if(gdelArm===g.id){gdelArm=null;render()}},3000);return}
@@ -1928,6 +2015,7 @@ async function fbRefresh(){if(!fbDoc||!fbUser||S.fbUid!==fbUser.uid||['choose','
   if(!d||d.data===lastPayload){return S.dirty?fbPush(false):setSync('ok')}
   const remote=JSON.parse(d.data);if(S.dirty){pendingRemote={remote,updated:null};return setSync('conflict')}applyRemote(remote,null)}catch(e){fbErr(e)}}
 
+$('ptoggle').addEventListener('click',()=>{const c=document.body.classList.toggle('pclosed');$('ptoggle').textContent=c?'›':'‹';$('ptoggle').setAttribute('aria-label',c?'Show the list':'Hide the list');setTimeout(()=>map&&map.invalidateSize(),260)});
 /* ---------- trips & settings drawer ---------- */
 {const mb=$('mbody');const sec=(t,els)=>{const d=document.createElement('section');d.className='msec';d.innerHTML=`<h4>${t}</h4>`;els.filter(Boolean).forEach(e=>d.appendChild(e));mb.appendChild(d)};
  const q=x=>document.querySelector(x);
