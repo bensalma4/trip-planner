@@ -807,6 +807,8 @@ body.isdrag{user-select:none;-webkit-user-select:none;cursor:grabbing}
 button.mode{border:0;cursor:pointer;font:inherit;color:inherit}button.mode.sug{box-shadow:inset 0 0 0 1px var(--acc)}.vhint{font-size:11px;margin:6px 0 0}
 .fbar{display:flex;align-items:center;gap:6px;padding:2px 2px 8px;position:sticky;top:0;z-index:3;background:var(--bg)}.fbar .fback{font-weight:600;margin-right:auto}.fpos{font-size:12px;color:var(--mute)}
 .ghead[data-a=collapse]{cursor:pointer}.ghead.fh .drag{display:none}.grp .ghead.fh{grid-template-columns:10px minmax(0,1fr) auto auto;padding:2px 0 6px}.ghead.fh .gname{font-size:16px;font-weight:600}.fout{font-size:11px;color:var(--mute);margin:10px 0 0 18px}
+.pnav{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--mute);margin:-4px 0 2px -8px}.pnav .ib{width:30px;height:28px}.pnav .ib:disabled{opacity:.3}
+@keyframes slL{from{transform:translateX(24px);opacity:.4}}@keyframes slR{from{transform:translateX(-24px);opacity:.4}}.slideL .pop{animation:slL .18s ease-out}.slideR .pop{animation:slR .18s ease-out}
 .klab{background:var(--bg);color:var(--ink);font:600 12px Inter,sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none;display:inline-block;transform:translate(-50%,-50%)}
 .leaflet-control-layers-toggle{width:auto!important;height:auto!important;padding:9px 12px;font:600 14px Inter,sans-serif;color:#14232a;text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Map type"}
@@ -1244,7 +1246,7 @@ function modes(d){const road=d*1.25,m=[];
  if(d<=6)m.push(['Walk',road/5]);
  if(d<=40)m.push(['Bike',road/16]);
  if(d<=60)m.push(['Metro / bus',road/22+.25]);
- if(d<=2500){let t=road/(d<30?45:80);t+=Math.floor(t/4)*.5;m.push([d<30?'Taxi':'Car',t])}
+ if(d<=2500){let t=road/(d<30?45:80);t+=Math.floor(t/4)*.5;m.push(['Car',t]);if(d<=300)m.push(['Taxi',t+(d<30?.1:.2)])}
  if(d>=30&&d<=1500)m.push(['Train / bus',road/75+.5]);
  if(d>=250)m.push(['Flight',d/750+3]);
  let best=d<2?'Walk':d<15?'Metro / bus':d<250?'Train / bus':d<650?'Train / bus':'Flight';
@@ -1377,7 +1379,10 @@ function initMap(){
  map.on('click',e=>{if(moving)return placeMoved(e.latlng);if(!card.hidden){closeCard();return}offerAt(e.latlng)});
  initCard();
 }
-function initCard(){const el=card;document.body.appendChild(el);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
+function initCard(){const el=card;document.body.appendChild(el);
+  let sx=null,sy=0;el.addEventListener('touchstart',ev=>{const t=ev.target;if(ev.touches.length!==1||t.closest('input,textarea,select,.emos')||!infoFor||offer){sx=null;return}sx=ev.touches[0].clientX;sy=ev.touches[0].clientY},{passive:true});
+  el.addEventListener('touchend',ev=>{if(sx==null)return;const dx=ev.changedTouches[0].clientX-sx,dy=ev.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>1.6*Math.abs(dy))setTimeout(()=>navTo(dx<0?1:-1),0)},{passive:true});
+  document.addEventListener('keydown',ev=>{if(card.hidden||!infoFor||offer||ev.target.closest&&ev.target.closest('input,textarea,select'))return;if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){ev.preventDefault();navTo(ev.key==='ArrowRight'?1:-1)}});L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
   el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);addEmo(e);const isOffer=ev.target.dataset.act==='oemo';
    if(isOffer&&offer){if(e)offer.stop.emoji=e;else delete offer.stop.emoji;setTimeout(()=>popup.setContent(offerHtml()),0)}else if(infoFor){if(e)infoFor.emoji=e;else delete infoFor.emoji;render();const p=infoFor;setTimeout(()=>popup.setContent(infoHtml(p,wikiCache[p.n+p.lat])),0)}return}
@@ -1471,12 +1476,15 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  const facts=[r.lab+(p.c?' · '+regionName(p.c):''),city?'Population ~'+(city.p>=1e6?(city.p/1e6).toFixed(1)+'M':Math.round(city.p/1e3)+'k'):'',
   r.og?`${fmtKm(dist(r.og.o,p))} km from ${r.og.lab==='Home'?'home':r.og.lab}`:'',`${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`].filter(Boolean);
  const q=encodeURIComponent(p.n+(p.c?' '+regionName(p.c):''));const fp=findP(p),isHome=fp.i<0,G=trip().groups,flat=G.flatMap(g=>g.stops);
- const order=isHome?'':`<div class="porder"><span class="pos"><button class="ib" data-pa="earlier" aria-label="Move earlier" ${flat[0]===p?'disabled':''}>‹</button><span class="badge" style="background:${gcol(fp.g)}">${lab(p)}</span><button class="ib" data-pa="later" aria-label="Move later" ${flat[flat.length-1]===p?'disabled':''}>›</button></span>
+ const order=isHome?'':`<div class="porder"><span class="pos"><button class="ib" data-pa="earlier" aria-label="Move earlier" ${flat[0]===p?'disabled':''}title="Move earlier in the trip">↑</button><span class="badge" style="background:${gcol(fp.g)}">${lab(p)}</span><button class="ib" data-pa="later" aria-label="Move later" ${flat[flat.length-1]===p?'disabled':''}title="Move later in the trip">↓</button></span>
   <label class="pgl">Group <select class="pgsel gsel" aria-label="Move to group">${G.map(g=>`<option value="${g.id}"${g===fp.g?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>`;
  let sum='';if(window.STANDALONE){if(!w)sum='<p class="pmute">Loading summary…</p>';else if(w.extract)sum=`${w.thumb?`<img class="pimg" src="${esc(w.thumb)}" alt="">`:''}<p class="psum">${esc(w.extract.length>320?w.extract.slice(0,320).replace(/\s\S*$/,'')+'…':w.extract)}</p><a class="plink" href="${esc(w.url)}" target="_blank" rel="noopener">Read more on Wikipedia</a>`;else sum='<p class="pmute">No short summary found for this spot.</p>'}
- return `<div class="pop"><h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${(()=>{const tw=twinsOf(p);return tw.length?`<p class="twins">Also in the trip as ${tw.map((q,k)=>`<button class="tl" data-pa="twin" data-k="${k}">${findP(q)&&findP(q).i<0?'⌂ base of '+esc(findP(q).g.name):esc(lab(q))+' · '+esc(findP(q).g.name)}</button>`).join(' ')}</p>`:''})()}${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
+ const NL=navList(),NK=NL.indexOf(p);
+ return `<div class="pop">${NL.length>1&&NK>=0?`<div class="pnav"><button class="ib" data-pa="nprev" aria-label="Previous place" ${NK?'':'disabled'}>‹</button><span>${NK+1} of ${NL.length}</span><button class="ib" data-pa="nnext" aria-label="Next place" ${NK<NL.length-1?'':'disabled'}>›</button></div>`:''}<h3>${esc(p.n)}</h3>${order}<p class="pfacts">${facts.slice(0,-1).map(esc).join(' · ')}<br><span class="pco">${esc(facts[facts.length-1])}</span></p>${(()=>{const tw=twinsOf(p);return tw.length?`<p class="twins">Also in the trip as ${tw.map((q,k)=>`<button class="tl" data-pa="twin" data-k="${k}">${findP(q)&&findP(q).i<0?'⌂ base of '+esc(findP(q).g.name):esc(lab(q))+' · '+esc(findP(q).g.name)}</button>`).join(' ')}</p>`:''})()}${emoRow(p.emoji||'','emo')}<textarea class="pnotein" rows="2" placeholder="Add a note…" aria-label="Note for ${esc(p.n)}">${esc(p.note||'')}</textarea>${sum}
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
  ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}${(()=>{const on=p.exit||(isHome&&fp.g.exit==='base');return`<button class="btn sm${on?' von':''}" data-pa="exit" title="Where this group ends: the next group starts from here">${on?'⇥ Exit point':'Set as exit'}</button>`})()}<button class="btn sm" data-pa="dup" title="Add this place again, e.g. to end the trip where it started">Duplicate</button><button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
+function navList(){const t=trip(),G=t.groups.filter(g=>focusG?g.id===focusG:inView(g));return G.flatMap(groupPts)}
+function navTo(dir){const L=navList(),k=L.indexOf(infoFor);if(k<0)return;const q=L[k+dir];if(!q)return;openInfo(q);card.classList.remove('slideL','slideR');void card.offsetWidth;card.classList.add(dir>0?'slideL':'slideR')}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
  if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p&&!(document.activeElement&&document.activeElement.classList.contains('pnotein')))popup.setContent(infoHtml(p,w))})}
 async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>{const r=await fetch(W+'api/rest_v1/page/summary/'+encodeURIComponent(t.replace(/ /g,'_')));if(!r.ok)return null;const j=await r.json();
@@ -1491,7 +1499,7 @@ function replList(){const box=popup&&popup.getElement()&&popup.getElement().quer
 function replSearch(v){repl=search(v).slice(0,5);replList();clearTimeout(rqT);
  if(window.STANDALONE&&v.trim().length>=3)rqT=setTimeout(async()=>{const res=await placeSearch(v,{limit:5,bias:infoFor?{lat:infoFor.lat,lon:infoFor.lon}:viewBias()});
   const add=res.filter(x=>!repl.some(h=>h.n===x.n&&dist(h,x)<5));repl=repl.slice(0,3).concat(add).slice(0,8);replList()},gKey()?650:350)}
-function popAction(a,el){if(a==='add'||a==='addbase')return commitOffer(a==='addbase');
+function popAction(a,el){if(a==='nprev'||a==='nnext')return navTo(a==='nnext'?1:-1);if(a==='add'||a==='addbase')return commitOffer(a==='addbase');
  if(a==='oemo'){if(!offer)return;const e=el.dataset.e;if(e&&offer.stop.emoji!==e)offer.stop.emoji=e;else delete offer.stop.emoji;popup.setContent(offerHtml());return}const p=infoFor;if(!p)return;
  if(a==='replace'){repl=[];popup.setContent(`<div class="pop"><h3>Change ${esc(p.n)}</h3><input class="rq" type="search" placeholder="New place name" aria-label="New place name" autocomplete="off"><div class="rres"></div><p class="pto">Or use Move pin to tap the exact spot.</p><div class="pbtns"><button class="btn sm" data-pa="move">Move pin</button><button class="btn sm" data-pa="back">Back</button></div></div>`);
   setTimeout(()=>{const i=popup.getElement().querySelector('.rq');i&&i.focus()},30);return}
