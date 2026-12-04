@@ -809,6 +809,8 @@ button.mode{border:0;cursor:pointer;font:inherit;color:inherit}button.mode.sug{b
 .ghead[data-a=collapse]{cursor:pointer}.ghead.fh .drag{display:none}.grp .ghead.fh{grid-template-columns:10px minmax(0,1fr) auto auto;padding:2px 0 6px}.ghead.fh .gname{font-size:16px;font-weight:600}.fout{font-size:11px;color:var(--mute);margin:10px 0 0 18px}
 .pnav{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--mute);margin:-4px 0 2px -8px}.pnav .ib{width:30px;height:28px}.pnav .ib:disabled{opacity:.3}
 @keyframes slL{from{transform:translateX(24px);opacity:.4}}@keyframes slR{from{transform:translateX(-24px);opacity:.4}}.slideL .pop{animation:slL .18s ease-out}.slideR .pop{animation:slR .18s ease-out}
+.cltag{font-size:11px;color:var(--mute);padding:0 0 6px 18px}
+.chandle{display:none}
 .klab{background:var(--bg);color:var(--ink);font:600 12px Inter,sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none;display:inline-block;transform:translate(-50%,-50%)}
 .leaflet-control-layers-toggle{width:auto!important;height:auto!important;padding:9px 12px;font:600 14px Inter,sans-serif;color:#14232a;text-decoration:none}
 .leaflet-control-layers-toggle::after{content:"Map type"}
@@ -1119,7 +1121,10 @@ body.pclosed .ptoggle{left:0}
   .panel{left:0!important;right:0!important;width:auto!important;top:auto!important;bottom:0!important;border-radius:16px 16px 0 0!important;transform:none!important;overflow:hidden!important;display:flex!important;flex-direction:column}
   .head{border-bottom:0}
   .card{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;max-height:62svh!important;height:auto;border-radius:16px 16px 0 0!important;z-index:2100;padding:18px 16px 22px;box-shadow:0 -2px 12px rgba(0,0,0,.25)}
-  .card::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--line);margin:-8px auto 10px}
+  .card::before{display:none}
+  .card{touch-action:pan-y;transition:max-height .22s ease,height .22s ease}
+  .card.full{max-height:calc(100svh - 6px)!important;height:calc(100svh - 6px);overflow:auto!important}
+  .chandle{display:block;width:100%;height:22px;margin:-14px 0 2px;border:0;background:none;cursor:pointer;position:relative}.chandle::after{content:"";position:absolute;left:50%;top:9px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
   .leaflet-top.leaflet-right{top:calc(var(--topH,70px) - 6px)}
 }
 </style>
@@ -1300,6 +1305,7 @@ const GRIP='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><
 const lab=p=>labelOf.get(p)||'?';
 function origin(g,i){const s=g.stops,p=s[i];if(g.home&&(i===0||p.from==='home'))return{o:g.home,lab:'Home',home:true};if(i>0)return{o:s[i-1],lab:lab(s[i-1]),home:false};return null}
 function exitOf(g){return g.stops.find(x=>x.exit)||(g.exit==='base'&&g.home)||g.stops[g.stops.length-1]||g.home||null}
+function closeLeg(g){const ex=g.stops.find(x=>x.exit)||(g.exit==='base'&&g.home),a=g.stops[g.stops.length-1];return ex&&a&&ex!==a?{a,b:ex}:null}
 function setExit(g,p){g.stops.forEach(x=>delete x.exit);delete g.exit;if(!p)return;if(p===g.home)g.exit='base';else p.exit=true}
 function transfer(t,gi){const g=t.groups[gi],to=g.home||g.stops[0];if(!to)return null;
  for(let k=gi-1;k>=0;k--){const pg=t.groups[k],li=pg.stops.length-1,ex=exitOf(pg);if(ex)return{o:ex,to,from:pg}}return null}
@@ -1314,7 +1320,7 @@ const keyOf=p=>p.lat+','+p.lon+','+p.n;
 function legHtml(g,i){const p=g.stops[i],og=origin(g,i);if(!og)return'';
  const seg=g.home&&i>0?`<div class="seg" role="group" aria-label="Leg to ${lab(p)} starts from"><button data-a="from-prev" data-g="${g.id}" data-i="${i}" aria-pressed="${!og.home}">${lab(g.stops[i-1])}</button><button data-a="from-home" data-g="${g.id}" data-i="${i}" aria-pressed="${og.home}" aria-label="From home">${HOUSE}</button></div>`:'';
  const d=dist(og.o,p);return `<div class="leg${og.home?' fromhome':''}">${seg}${legBody(og.o,p,og.lab,lab(p),'L'+keyOf(p),og.home?` · round trip ~${fmtKm(d*2.5)} km`:'',{g:g.id,i,via:p.via})}</div>`}
-function groupKm(g){let k=0;g.stops.forEach((p,i)=>{const og=origin(g,i);if(og)k+=dist(og.o,p)});return k}
+function groupKm(g){let k=0;g.stops.forEach((p,i)=>{const og=origin(g,i);if(og)k+=dist(og.o,p)});const cl=closeLeg(g);if(cl)k+=dist(cl.a,cl.b);return k}
 function trHtmlFor(t,gi,tr){return tr?(()=>{const g=t.groups[gi];const pg=tr.from,xs=pg.stops.find(x=>x.exit),mode=xs?'pin':pg.exit==='base'&&pg.home?'base':'last',show=(pg.home&&pg.stops.length)||xs;return`<div class="leg transfer">${show?`<div class="seg" role="group" aria-label="Leave ${esc(pg.name)} from"><button data-a="exit-last" data-g="${pg.id}" aria-pressed="${mode==='last'}" title="Leave from the last place in the list">Last place</button>${pg.home?`<button data-a="exit-base" data-g="${pg.id}" aria-pressed="${mode==='base'}" title="Leave from the base">${HOUSE} Base</button>`:''}${xs?`<button aria-pressed="true" title="Exit point set on this place. Pick another option to clear it." data-a="noop" data-g="${pg.id}">⇥ ${esc(lab(xs))}</button>`:''}</div>`:''}${legBody(tr.o,tr.to,tr.o.n,tr.to.n,'T'+g.id,'',{g:g.id,i:'T',via:g.via})}</div>`})():''}
 let focusG=null,focusT=null;
 function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=$('gmini');if(m)m.textContent=t.name;}
@@ -1342,8 +1348,9 @@ function render(){const t=trip(),G=t.groups;$('tripName').value=t.name;{const m=
    ${s.length?`<div class="homeacts"><button class="tl" data-a="all-home" data-g="${g.id}">All from home</button><button class="tl" data-a="all-chain" data-g="${g.id}">Chain in order</button></div>`:''}</div>`
    :'';
   const body=(!s.length&&!h)?`<div class="empty">Empty. Pick it in “Add to”, then search or tap the map.</div>`:s.map((p,i)=>`<div class="item${emoFilter&&p.emoji!==emoFilter?' dim':''}" data-g="${g.id}" data-i="${i}">`+legHtml(g,i)+`<div class="stop${p.visited?' v':''}" data-g="${g.id}" data-i="${i}" title="Show on map"><button class="drag" data-drag="stop" data-g="${g.id}" data-i="${i}" aria-label="Drag to reorder ${esc(p.n)} (or use arrow keys)">${GRIP}</button><span class="badge" style="background:${c}">${lab(p)}</span><div class="snm">${p.emoji?`<span class="semo">${esc(p.emoji)}</span>`:''}<input class="sname" data-g="${g.id}" data-i="${i}" value="${esc(p.n)}" aria-label="Stop ${lab(p)} name">${p.note?'<span class="nico" title="Has a note">✎</span>':''}${p.visited?'<span class="vico" title="Visited">✓</span>':''}${p.exit?'<span class="nico" title="Exit point of this group">⇥</span>':''}</div></div>`).join('');
+  const cl=closeLeg(g),clHtml=cl?`<div class="leg closing">${legBody(cl.a,cl.b,lab(cl.a),cl.b===h?'Home':lab(cl.b),'C'+g.id,' · closes the loop at the exit point',{g:g.id,i:'C',via:g.retVia})}</div><div class="cltag">↩ Back to ${esc(cl.b===h?'base':lab(cl.b))} · exit point</div>`:'';
   return trHtml+`<section class="grp" data-g="${g.id}" style="--gc:${c}">${head}<div class="gbody"><div class="ginfo"><div class="days"><button class="ib dbtn" data-a="dminus" data-g="${g.id}" aria-label="Fewer days">−</button><input class="dnum" type="number" inputmode="decimal" min="0" step="0.5" data-g="${g.id}" value="${g.days||''}" placeholder="–" aria-label="Days in ${esc(g.name)}"><button class="ib dbtn" data-a="dplus" data-g="${g.id}" aria-label="More days">+</button><span class="dlab">days</span></div>
-   <button class="tl gsort" data-a="gsort" data-g="${g.id}" title="Order the places so each one is next to the one before">⇅ Sort by distance</button><textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}</div></section>`+outHtml}).join('')
+   <button class="tl gsort" data-a="gsort" data-g="${g.id}" title="Order the places so each one is next to the one before">⇅ Sort by distance</button><textarea class="gnote" data-g="${g.id}" rows="1" placeholder="Notes…" aria-label="Notes for ${esc(g.name)}">${esc(g.note||'')}</textarea>${R.length?`<select class="rsel gsel" data-g="${g.id}" aria-label="Region of ${esc(g.name)}"><option value="">No region</option>${R.map(x=>`<option value="${x.id}"${g.rid===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}</div>${homeCard}${body}${clHtml}</div></section>`+outHtml}).join('')
   +(FI>=0?'':(view&&!G.some(inView)?`<div class="empty">No groups in this region yet.</div>`:'')+`<div class="newrow"><button class="tl newg" data-a="newgroup">+ New group${view?' here':''}</button><button class="tl newg" data-cg="open">+ Group by country</button>${R.length?'':'<button class="tl newg" data-rg="__add">+ Group into regions (e.g. North / South)</button>'}</div>`);
  const sel=$('tripSel');sel.innerHTML=Object.entries(db.trips).map(([k,v])=>`<option value="${k}"${k===db.cur?' selected':''}>${esc(v.name)} (${countPts(v)})</option>`).join('');
  renderEf();layoutTop();drawRoute();save();track()}
@@ -1380,8 +1387,15 @@ function initMap(){
  initCard();
 }
 function initCard(){const el=card;document.body.appendChild(el);
-  let sx=null,sy=0;el.addEventListener('touchstart',ev=>{const t=ev.target;if(ev.touches.length!==1||t.closest('input,textarea,select,.emos')||!infoFor||offer){sx=null;return}sx=ev.touches[0].clientX;sy=ev.touches[0].clientY},{passive:true});
-  el.addEventListener('touchend',ev=>{if(sx==null)return;const dx=ev.changedTouches[0].clientX-sx,dy=ev.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>1.6*Math.abs(dy))setTimeout(()=>navTo(dx<0?1:-1),0)},{passive:true});
+  let sx=null,sy=0,st0=0,mode='';const pop=()=>el.querySelector('.pop');
+  el.addEventListener('touchstart',ev=>{const t=ev.target;mode='';if(ev.touches.length!==1||t.closest('select')||(t.closest('input,textarea')&&document.activeElement===t)){sx=null;return}sx=ev.touches[0].clientX;sy=ev.touches[0].clientY;st0=el.scrollTop},{passive:true});
+  el.addEventListener('touchmove',ev=>{if(sx==null)return;const dx=ev.touches[0].clientX-sx,dy=ev.touches[0].clientY-sy;
+   if(!mode){if(Math.abs(dx)>12&&Math.abs(dx)>1.3*Math.abs(dy))mode=infoFor&&!offer?'h':'x';else if(Math.abs(dy)>12)mode='v'}
+   if(mode==='h'){const p=pop();if(p){p.style.transition='none';p.style.transform=`translateX(${dx}px)`;p.style.opacity=String(Math.max(.35,1-Math.abs(dx)/400))}}
+   else if(mode==='v'&&isMobile()&&!el.classList.contains('full')&&dy<0&&ev.cancelable)ev.preventDefault()},{passive:false});
+  el.addEventListener('touchend',ev=>{if(sx==null)return;const dx=ev.changedTouches[0].clientX-sx,dy=ev.changedTouches[0].clientY-sy;sx=null;
+   if(mode==='h'){const L=navList(),k=L.indexOf(infoFor),dir=dx<0?1:-1,ok=Math.abs(dx)>70&&L[k+dir];if(ok)setTimeout(()=>navTo(dir),0);else{const p=pop();if(p){p.style.transition='transform .18s,opacity .18s';p.style.transform='';p.style.opacity=''}}return}
+   if(mode==='v'&&isMobile()){if(dy<-50&&!el.classList.contains('full'))setFull(true);else if(dy>60&&st0<=0&&el.scrollTop<=0){if(el.classList.contains('full'))setFull(false);else setTimeout(closeCard,0)}}},{passive:true});
   document.addEventListener('keydown',ev=>{if(card.hidden||!infoFor||offer||ev.target.closest&&ev.target.closest('input,textarea,select'))return;if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){ev.preventDefault();navTo(ev.key==='ArrowRight'?1:-1)}});L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
   el.addEventListener('click',ev=>{const b=ev.target.closest('[data-pa]');if(!b)return;if(b.dataset.pa==='close'){setTimeout(closeCard,0);return}setTimeout(()=>popAction(b.dataset.pa,b),0)});
   el.addEventListener('change',ev=>{if(ev.target.classList.contains('emoin')){const e=firstEmoji(ev.target.value);addEmo(e);const isOffer=ev.target.dataset.act==='oemo';
@@ -1412,7 +1426,8 @@ function drawRoute(){if(!map)return;routeLayer.clearLayers();const t=trip();
  t.groups.forEach((g,gi)=>{if(!inView(g))return;const c=gcol(g),op=focusG&&g.id!==focusG?.3:1;
   const tr=transfer(t,gi);if(tr){const d=dist(tr.o,tr.to),pts=arc(tr.o,tr.to,d>300?48:2);line(pts,{color:'#14232a',dashArray:'1 6',weight:2.2,op});if(!g.collapsed)kmLab(tr.o,tr.to,d,pts,g.via)}
   g.stops.forEach((b,i)=>{const og=origin(g,i);if(!og)return;const a=og.o,d=dist(a,b),pts=arc(a,b,d>300?48:2);
-   line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts,b.via)})});
+   line(pts,{color:c,dashArray:og.home?'6 6':(d>=650?'1 6':null),op});if(!g.collapsed)kmLab(a,b,d,pts,b.via)});
+  const cl=closeLeg(g);if(cl){const d=dist(cl.a,cl.b),pts=arc(cl.a,cl.b,d>300?48:2);line(pts,{color:c,dashArray:'2 6',op});kmLab(cl.a,cl.b,d,pts,g.retVia)}});
  const pinQ=[];const pin=(p,html,cls,title,c,op)=>{if(emoFilter&&p.emoji!==emoFilter)return;pinQ.push([p,html,cls,title,c,op])};
  const DOT=map.getZoom()<6;
  const pinNow=(p,html,cls,title,c,op,extra)=>{const mv=p===moving,isH=cls.includes('home'),tag=[isH?'⌂':esc(labelOf.get(p)||''),...extra].join('·');
@@ -1459,10 +1474,12 @@ function setSheet(st,px){if(!isMobile())return;const S=SHEET();if(st)sheetState=
 let moving=null,infoFor=null;const wikiCache={};
 const card=document.createElement('div');card.className='card';card.hidden=true;card.setAttribute('role','dialog');card.setAttribute('aria-label','Place details');
 let cardLL=null;
-const popup={isOpen:()=>!card.hidden,getElement:()=>card,setContent(h){card.innerHTML='<button class="cclose" data-pa="close" aria-label="Close">✕</button>'+h;fitCard();return popup}};
+const popup={isOpen:()=>!card.hidden,getElement:()=>card,setContent(h){card.innerHTML='<button class="chandle" data-pa="grow" aria-label="Expand or shrink"></button><button class="cclose" data-pa="close" aria-label="Close">✕</button>'+h;fitCard();return popup}};
 function fitCard(){if(card.hidden)return;if(isMobile())card.style.maxHeight=Math.max(170,innerHeight-sheetH()-24)+'px';else card.style.maxHeight=''}
-function openCard(html,ll){cardLL=ll;card.hidden=false;popup.setContent(html);card.scrollTop=0;requestAnimationFrame(()=>reveal(ll))}
-function closeCard(){if(card.hidden)return;card.hidden=true;card.innerHTML='';offer=null;if(ring){ring.remove();ring=null}}
+let cardFull=false,navKeep=false;
+function setFull(on){cardFull=on;card.classList.toggle('full',on);card.scrollTop=0;if(!on&&cardLL)requestAnimationFrame(()=>reveal(cardLL))}
+function openCard(html,ll){cardLL=ll;card.hidden=false;card.classList.toggle('full',cardFull&&isMobile());popup.setContent(html);card.scrollTop=0;requestAnimationFrame(()=>reveal(ll))}
+function closeCard(){if(!navKeep){cardFull=false;card.classList.remove('full')}if(card.hidden)return;card.hidden=true;card.innerHTML='';offer=null;if(ring){ring.remove();ring=null}}
 /* pan so the point sits in the part of the map that the card and the list don't cover */
 function reveal(ll){if(!map||!ll)return;const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect(),top=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topH'))||70;
  let x0=0,x1=W,y0=top,y1=H;
@@ -1484,7 +1501,7 @@ function infoHtml(p,w){const r=stopRef(p);if(!r)return'';const nn=nearest(p.lat,
  <div class="pbtns"><a class="btn sm pri" href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search on Google</a><a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}" target="_blank" rel="noopener">Google Maps</a>
  ${isHome?'':`<button class="btn sm${p.visited?' von':''}" data-pa="visit">${p.visited?'✓ Visited':'Mark visited'}</button>`}${(()=>{const on=p.exit||(isHome&&fp.g.exit==='base');return`<button class="btn sm${on?' von':''}" data-pa="exit" title="Where this group ends: the next group starts from here">${on?'⇥ Exit point':'Set as exit'}</button>`})()}<button class="btn sm" data-pa="dup" title="Add this place again, e.g. to end the trip where it started">Duplicate</button><button class="btn sm" data-pa="replace">Change place</button><button class="btn sm" data-pa="move">Move pin</button>${isHome?'':`<button class="btn sm" data-pa="home">Make home</button>`}<button class="btn sm" data-pa="remove">Remove</button></div></div>`}
 function navList(){const t=trip(),G=t.groups.filter(g=>focusG?g.id===focusG:inView(g));return G.flatMap(groupPts)}
-function navTo(dir){const L=navList(),k=L.indexOf(infoFor);if(k<0)return;const q=L[k+dir];if(!q)return;openInfo(q);card.classList.remove('slideL','slideR');void card.offsetWidth;card.classList.add(dir>0?'slideL':'slideR')}
+function navTo(dir){const L=navList(),k=L.indexOf(infoFor);if(k<0)return;const q=L[k+dir];if(!q)return;navKeep=true;try{openInfo(q)}finally{navKeep=false}card.classList.remove('slideL','slideR');void card.offsetWidth;card.classList.add(dir>0?'slideL':'slideR')}
 function openInfo(p){closeCard();infoFor=p;offer=null;openCard(infoHtml(p,wikiCache[p.n+p.lat]),[p.lat,p.lon]);
  if(window.STANDALONE&&!wikiCache[p.n+p.lat])wiki(p).then(w=>{wikiCache[p.n+p.lat]=w;if(popup&&popup.isOpen()&&infoFor===p&&!(document.activeElement&&document.activeElement.classList.contains('pnotein')))popup.setContent(infoHtml(p,w))})}
 async function wiki(p){const W='https://en.wikipedia.org/';const sumOf=async t=>{const r=await fetch(W+'api/rest_v1/page/summary/'+encodeURIComponent(t.replace(/ /g,'_')));if(!r.ok)return null;const j=await r.json();
@@ -1499,7 +1516,7 @@ function replList(){const box=popup&&popup.getElement()&&popup.getElement().quer
 function replSearch(v){repl=search(v).slice(0,5);replList();clearTimeout(rqT);
  if(window.STANDALONE&&v.trim().length>=3)rqT=setTimeout(async()=>{const res=await placeSearch(v,{limit:5,bias:infoFor?{lat:infoFor.lat,lon:infoFor.lon}:viewBias()});
   const add=res.filter(x=>!repl.some(h=>h.n===x.n&&dist(h,x)<5));repl=repl.slice(0,3).concat(add).slice(0,8);replList()},gKey()?650:350)}
-function popAction(a,el){if(a==='nprev'||a==='nnext')return navTo(a==='nnext'?1:-1);if(a==='add'||a==='addbase')return commitOffer(a==='addbase');
+function popAction(a,el){if(a==='grow')return setFull(!card.classList.contains('full'));if(a==='nprev'||a==='nnext')return navTo(a==='nnext'?1:-1);if(a==='add'||a==='addbase')return commitOffer(a==='addbase');
  if(a==='oemo'){if(!offer)return;const e=el.dataset.e;if(e&&offer.stop.emoji!==e)offer.stop.emoji=e;else delete offer.stop.emoji;popup.setContent(offerHtml());return}const p=infoFor;if(!p)return;
  if(a==='replace'){repl=[];popup.setContent(`<div class="pop"><h3>Change ${esc(p.n)}</h3><input class="rq" type="search" placeholder="New place name" aria-label="New place name" autocomplete="off"><div class="rres"></div><p class="pto">Or use Move pin to tap the exact spot.</p><div class="pbtns"><button class="btn sm" data-pa="move">Move pin</button><button class="btn sm" data-pa="back">Back</button></div></div>`);
   setTimeout(()=>{const i=popup.getElement().querySelector('.rq');i&&i.focus()},30);return}
@@ -1866,7 +1883,7 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!
  else if(a==='exit-base'){setExit(g,g.home)}
  else if(a==='exit-last'){setExit(g,null)}
  else if(a==='noop'){return}
- else if(a==='via'){const tg=b.dataset.i==='T'?g:s[i];if(!tg)return;const m=b.dataset.m;if(tg.via===m)delete tg.via;else tg.via=m}
+ else if(a==='via'){const m=b.dataset.m;if(b.dataset.i==='C'){if(g.retVia===m)delete g.retVia;else g.retVia=m}else{const tg=b.dataset.i==='T'?g:s[i];if(!tg)return;if(tg.via===m)delete tg.via;else tg.via=m}}
  else if(a==='gsort'){if(sortGroup(g))toast(`${g.name}: sorted by distance`);else return toast('Nothing to sort yet')}
  else if(a==='newgroup'){const ng={id:gid(),name:'Group '+(t.groups.length+1),home:null,stops:[],rid:curRid()};t.groups.push(ng);t.active=ng.id;render();
   const inp=document.querySelector(`.gname[data-g="${ng.id}"]`);if(inp){inp.select();inp.scrollIntoView({block:'center'})}toast('New group: search or tap the map to add stops');return}
